@@ -653,10 +653,17 @@
       const NEON_SQL_URL = 'https://ep-bitter-dream-bhgdzos8-pooler.c-10.eu-central-1.aws.neon.tech/sql';
 
       const BOT_USERNAME = 'UpUp_robot';
-      const STAR_TO_GRAM = 0.01; // 1 TON = 1 Gram = 100 Stars
+      const STAR_TO_GRAM = 0.01;
       const MIN_STARS = 10;
       const MIN_GRAMS = 0.1;
-      const STORAGE_KEY = 'upup_tma_prod_v11';
+      const STORAGE_KEY = 'upup_tma_prod_v12';
+      const LEGACY_STORAGE_KEYS = [
+        'upup_tma_prod_v11',
+        'upup_tma_prod_v10',
+        'upup_tma_prod_v9',
+        'upup_tma_prod_v8',
+        'upup_tma_state'
+      ];
 
       async function queryDB(query, params = []) {
         const res = await fetch(NEON_SQL_URL, {
@@ -678,6 +685,46 @@
           body: JSON.stringify(body)
         });
         return await res.json();
+      }
+
+      // Гарантируем наличие нужных таблиц и колонок в Neon
+      async function ensureSchema() {
+        const ddl = [
+          `CREATE TABLE IF NOT EXISTS users (
+            id BIGINT PRIMARY KEY,
+            username TEXT DEFAULT '',
+            first_name TEXT DEFAULT 'Player',
+            is_premium BOOLEAN DEFAULT FALSE,
+            stars NUMERIC DEFAULT 0,
+            grams NUMERIC DEFAULT 0,
+            deposited_stars NUMERIC DEFAULT 0,
+            deposited_grams NUMERIC DEFAULT 0,
+            pending_stars NUMERIC DEFAULT 0,
+            pending_grams NUMERIC DEFAULT 0,
+            history_json JSONB DEFAULT '[]'::jsonb
+          )`,
+          `ALTER TABLE users ADD COLUMN IF NOT EXISTS deposited_stars NUMERIC DEFAULT 0`,
+          `ALTER TABLE users ADD COLUMN IF NOT EXISTS deposited_grams NUMERIC DEFAULT 0`,
+          `ALTER TABLE users ADD COLUMN IF NOT EXISTS pending_stars NUMERIC DEFAULT 0`,
+          `ALTER TABLE users ADD COLUMN IF NOT EXISTS pending_grams NUMERIC DEFAULT 0`,
+          `ALTER TABLE users ADD COLUMN IF NOT EXISTS is_premium BOOLEAN DEFAULT FALSE`,
+          `ALTER TABLE users ADD COLUMN IF NOT EXISTS history_json JSONB DEFAULT '[]'::jsonb`,
+          `CREATE TABLE IF NOT EXISTS transactions (
+            id TEXT PRIMARY KEY,
+            user_id BIGINT NOT NULL,
+            type TEXT NOT NULL,
+            currency TEXT NOT NULL,
+            amount NUMERIC NOT NULL,
+            target TEXT DEFAULT '',
+            status TEXT DEFAULT 'pending',
+            created_at TIMESTAMPTZ DEFAULT NOW()
+          )`,
+          `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS target TEXT DEFAULT ''`,
+          `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'pending'`
+        ];
+        for (const sql of ddl) {
+          try { await queryDB(sql); } catch (e) { console.warn('DDL skip:', e.message); }
+        }
       }
 
       const DEFAULT_STATE = {
@@ -762,15 +809,21 @@
         const uid = Number(tgUserObj.id);
         if (!uid) return;
         try {
+          await ensureSchema();
           const username = tgUserObj.username || '';
           const firstName = tgUserObj.first_name || 'Player';
           const isPremium = Boolean(tgUserObj.is_premium);
 
           let uRes = await queryDB('SELECT * FROM users WHERE id = $1', [uid]);
           if (uRes.rows.length === 0) {
+            const initStars = Number(state.balances.stars) || 0;
+            const initGrams = Number(state.balances.grams) || 0;
+            const initDepStars = Number(state.deposited.stars) || 0;
+            const initDepGrams = Number(state.deposited.grams) || 0;
             uRes = await queryDB(
-              'INSERT INTO users (id, username, first_name, is_premium) VALUES ($1, $2, $3, $4) RETURNING *',
-              [uid, username, firstName, isPremium]
+              `INSERT INTO users (id, username, first_name, is_premium, stars, grams, deposited_stars, deposited_grams, history_json)
+               VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb) RETURNING *`,
+              [uid, username, firstName, isPremium, initStars, initGrams, initDepStars, initDepGrams, JSON.stringify(state.history.slice(0, 100))]
             );
           } else {
             uRes = await queryDB(
@@ -785,7 +838,6 @@
           let dbDepStars = Number(dbUser.deposited_stars) || 0;
           let dbDepGrams = Number(dbUser.deposited_grams) || 0;
 
-          // Синхронизируем локальные или одобренные депозиты, если в БД колонка deposited отстаёт
           const localDepStars = Number(state.deposited.stars) || 0;
           const localDepGrams = Number(state.deposited.grams) || 0;
           if (localDepStars > dbDepStars || localDepGrams > dbDepGrams) {
@@ -797,25 +849,43 @@
             );
           }
 
+          const dbHistory = Array.isArray(dbUser.history_json) ? dbUser.history_json : [];
+          const mergedMap = new Map();
+          [...state.history, ...dbHistory].forEach(item => {
+            if (item && item.id) mergedMap.set(item.id, item);
+          });
+          const mergedHistory = Array.from(mergedMap.values())
+            .sort((a, b) => Number(b.id) - Number(a.id))
+            .slice(0, 200);
+
+          if (mergedHistory.length > dbHistory.length) {
+            await queryDB('UPDATE users SET history_json = $1::jsonb WHERE id = $2', [JSON.stringify(mergedHistory), uid]);
+          }
+
           state.balances.stars = dbStars;
           state.balances.grams = dbGrams;
           state.deposited.stars = dbDepStars;
           state.deposited.grams = dbDepGrams;
           state.pendingWithdraw.stars = Number(dbUser.pending_stars) || 0;
           state.pendingWithdraw.grams = Number(dbUser.pending_grams) || 0;
+          state.history = mergedHistory;
 
-          const [tRes, pRes] = await Promise.all([
-            queryDB('SELECT task_id FROM user_tasks WHERE user_id = $1', [uid]),
-            queryDB('SELECT code FROM promo_activations WHERE user_id = $1', [uid])
-          ]);
-
-          state.completedTasks = tRes.rows.map((r) => String(r.task_id));
-          state.usedPromos = pRes.rows.map((r) => String(r.code));
+          try {
+            const [tRes, pRes] = await Promise.all([
+              queryDB('SELECT task_id FROM user_tasks WHERE user_id = $1', [uid]),
+              queryDB('SELECT code FROM promo_activations WHERE user_id = $1', [uid])
+            ]);
+            state.completedTasks = tRes.rows.map((r) => String(r.task_id));
+            state.usedPromos = pRes.rows.map((r) => String(r.code));
+          } catch (e) {}
 
           saveState();
           renderNavigationAndHeader();
           renderUpgradePanel();
-        } catch (e) {}
+          if (activeTab === 'stats') renderStats();
+        } catch (e) {
+          console.error('syncUserFromNeon error:', e);
+        }
       }
 
       async function pushBalanceToNeon() {
@@ -823,10 +893,12 @@
         if (!uid) return;
         try {
           await queryDB(
-            'UPDATE users SET stars = $1, grams = $2 WHERE id = $3',
-            [state.balances.stars, state.balances.grams, uid]
+            'UPDATE users SET stars = $1, grams = $2, history_json = $3::jsonb WHERE id = $4',
+            [state.balances.stars, state.balances.grams, JSON.stringify(state.history.slice(0, 200)), uid]
           );
-        } catch (e) {}
+        } catch (e) {
+          console.error('pushBalanceToNeon error:', e);
+        }
       }
 
       async function loadTasksAndTopFromNeon() {
@@ -875,7 +947,6 @@
             isMe: Number(u.id) === Number(tgUserObj.id)
           }));
 
-          // Если пользователь уже пополнял в текущей сессии, но в списке его ещё нет — добавляем/обновляем
           const myLocalDep = (Number(state.deposited.stars) || 0) + (Number(state.deposited.grams) || 0) * 100;
           if (myLocalDep > 0 && Number(tgUserObj.id)) {
             const existingMe = topBoard.find((item) => item.isMe);
@@ -894,7 +965,6 @@
           if (activeTab === 'tasks') renderTasks();
           if (activeTab === 'top') renderTopDepositors();
         } catch (e) {
-          // Фолбэк: показываем хотя бы текущего игрока, если у него есть депозиты
           const myLocalDep = (Number(state.deposited.stars) || 0) + (Number(state.deposited.grams) || 0) * 100;
           if (myLocalDep > 0) {
             topBoard = [{
@@ -907,9 +977,20 @@
         }
       }
 
+      // Миграция состояния со всех старых версий ключей localStorage
       function loadState() {
         try {
-          const raw = localStorage.getItem(STORAGE_KEY);
+          let raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) {
+            for (const oldKey of LEGACY_STORAGE_KEYS) {
+              const legacy = localStorage.getItem(oldKey);
+              if (legacy) {
+                raw = legacy;
+                localStorage.setItem(STORAGE_KEY, legacy);
+                break;
+              }
+            }
+          }
           if (raw) {
             const parsed = JSON.parse(raw);
             return {
@@ -2082,20 +2163,27 @@
         }
       }
 
+      // Гарантированная запись заявки в Neon перед отправкой кнопки модератору
       async function createDepositModerationTicket(amount, currency, method, reasonText) {
         const uid = Number(tgUserObj.id) || 0;
         const { orderId, memo } = modalContext;
         const icon = currency === 'stars' ? '⭐' : '💎';
 
-        try {
+        await ensureSchema();
+
+        if (uid) {
           await queryDB(
-            `INSERT INTO transactions (id, user_id, type, currency, amount, target, status)
-             VALUES ($1, $2, 'deposit', $3, $4, $5, 'pending') ON CONFLICT (id) DO NOTHING`,
-            [orderId, uid, currency, Number(amount), `${method}:${memo || ''}`]
+            `INSERT INTO users (id, username, first_name) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING`,
+            [uid, tgUserObj.username || '', tgUserObj.first_name || 'Player']
           );
-        } catch (dbErr) {
-          console.warn('DB insert warning:', dbErr);
         }
+
+        await queryDB(
+          `INSERT INTO transactions (id, user_id, type, currency, amount, target, status)
+           VALUES ($1, $2, 'deposit', $3, $4, $5, 'pending')
+           ON CONFLICT (id) DO UPDATE SET status = 'pending', amount = EXCLUDED.amount`,
+          [orderId, uid, currency, Number(amount), `${method}:${memo || ''}`]
+        );
 
         const userLabel = `${tgUserObj.first_name || 'Player'} (${tgUserObj.username ? '@' + tgUserObj.username : 'без username'}) [<code>${uid}</code>]`;
         const msgText = [
@@ -2351,6 +2439,7 @@
       document.getElementById('btn-reset-stats').addEventListener('click', () => {
         state.history = [];
         saveState();
+        pushBalanceToNeon();
         renderUpgradePanel();
         renderStats();
         showToast('История очищена', 'info');
@@ -2368,7 +2457,6 @@
         if (e.target.id === 'wallet-modal') closeWalletModal();
       });
 
-      // Кнопка 1 в модалке: Открыть Telegram Wallet (@wallet) / Оплатить Stars / Вывод
       document.getElementById('btn-modal-confirm').addEventListener('click', async () => {
         const amount = Math.max(0, Number(document.getElementById('modal-amount-input').value) || 0);
         const { action, currency, method, orderId, memo } = modalContext;
@@ -2408,17 +2496,16 @@
               if (invRes && invRes.ok && invRes.result && tg && typeof tg.openInvoice === 'function') {
                 tg.openInvoice(invRes.result, async (status) => {
                   if (status === 'paid') {
-                    try {
-                      await queryDB(
-                        'UPDATE users SET stars = COALESCE(stars, 0) + $1, deposited_stars = COALESCE(deposited_stars, 0) + $1 WHERE id = $2',
-                        [starsAmount, uid]
-                      );
-                      await queryDB(
-                        `INSERT INTO transactions (id, user_id, type, currency, amount, target, status)
-                         VALUES ($1, $2, 'deposit', 'stars', $3, 'stars_invoice', 'approved') ON CONFLICT (id) DO NOTHING`,
-                        [orderId, uid, starsAmount]
-                      );
-                    } catch (e) {}
+                    await ensureSchema();
+                    await queryDB(
+                      'UPDATE users SET stars = COALESCE(stars, 0) + $1, deposited_stars = COALESCE(deposited_stars, 0) + $1 WHERE id = $2',
+                      [starsAmount, uid]
+                    );
+                    await queryDB(
+                      `INSERT INTO transactions (id, user_id, type, currency, amount, target, status)
+                       VALUES ($1, $2, 'deposit', 'stars', $3, 'stars_invoice', 'approved') ON CONFLICT (id) DO NOTHING`,
+                      [orderId, uid, starsAmount]
+                    );
                     state.balances.stars = Math.round(state.balances.stars + starsAmount);
                     state.deposited.stars = Math.round(state.deposited.stars + starsAmount);
                     saveState();
@@ -2480,6 +2567,7 @@
           const icon = currIcon(currency);
 
           try {
+            await ensureSchema();
             await queryDB(
               `UPDATE users SET ${currency} = ${currency} - $1, ${penCol} = ${penCol} + $1 WHERE id = $2`,
               [amount, uid]
@@ -2521,12 +2609,11 @@
             triggerHaptic('win');
             closeWalletModal();
           } catch (e) {
-            showToast('Ошибка создания заявки на вывод', 'lose');
+            showToast(`Ошибка создания заявки: ${e.message}`, 'lose');
           }
         }
       });
 
-      // Кнопка 2 в модалке: Проверка перевода TON или отправка Stars на модерацию
       document.getElementById('btn-verify-deposit').addEventListener('click', async () => {
         const amount = Math.max(0, Number(document.getElementById('modal-amount-input').value) || 0);
         const uid = Number(tgUserObj.id);
@@ -2541,6 +2628,8 @@
         verifyBtn.innerHTML = '<span>Проверяем...</span>';
 
         try {
+          await ensureSchema();
+
           if (isTon) {
             const foundTx = await verifyTonBlockchainTransfer(amount, modalContext.memo);
 
@@ -2597,7 +2686,7 @@
           triggerHaptic('win');
           showToast('Заявка успешно отправлена в чат модерации!', 'win');
         } catch (err) {
-          showToast(`Ошибка отправки в чат: ${err.message}`, 'lose');
+          showToast(`Ошибка записи заявки: ${err.message}`, 'lose');
         } finally {
           verifyBtn.disabled = false;
           verifyBtn.innerHTML = isTon
@@ -2607,7 +2696,6 @@
         }
       });
 
-      // Активация промокода
       document.getElementById('btn-activate-promo').addEventListener('click', async () => {
         const inputEl = document.getElementById('promo-input');
         const rawCode = inputEl.value.trim().toUpperCase();

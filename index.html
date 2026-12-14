@@ -562,12 +562,12 @@
       </div>
       <p id="modal-subtitle" class="mt-1 text-xs text-zinc-400">Выберите способ и введите любую сумму</p>
 
-      <!-- Deposit Methods: TON Transfer & Telegram Stars -->
+      <!-- Deposit Methods: Telegram Wallet TON & Telegram Stars -->
       <div id="deposit-methods-box" class="mt-3 grid grid-cols-2 gap-2">
         <button type="button" data-pay-method="ton" class="pay-method-btn flex flex-col items-center justify-center rounded-xl border border-fuchsia-400 bg-purple-500/20 p-2.5 text-center transition">
           <span class="text-base">💎</span>
           <span class="mt-0.5 text-xs font-bold text-white">Перевод TON</span>
-          <span class="text-[9px] text-fuchsia-300">1 TON = 1 💎</span>
+          <span class="text-[9px] text-fuchsia-300">Через @wallet</span>
         </button>
         <button type="button" data-pay-method="stars" class="pay-method-btn flex flex-col items-center justify-center rounded-xl border border-white/10 bg-[#08060d] p-2.5 text-center transition">
           <span class="text-base">⭐</span>
@@ -597,7 +597,7 @@
         <div id="modal-ton-calc" class="mt-1.5 text-[11px] text-zinc-400"></div>
       </div>
 
-      <!-- TON Direct Transfer Box -->
+      <!-- TON Direct Transfer Box via @wallet -->
       <div id="ton-payment-details" class="mt-3 space-y-2 rounded-xl border border-purple-500/30 bg-[#090612] p-3">
         <div class="flex items-center justify-between text-[11px]">
           <span class="font-bold text-purple-300">Адрес кошелька для перевода (нажми):</span>
@@ -615,7 +615,7 @@
           </button>
         </div>
         <p class="text-[10px] leading-snug text-zinc-400">
-          Переведите нужную сумму на адрес выше с указанным комментарием, затем нажмите «Я оплатил · Проверить перевод».
+          Скопируйте адрес и комментарий, откройте <b>Telegram Wallet (@wallet)</b>, переведите TON и нажмите «Я оплатил · Проверить перевод».
         </p>
       </div>
 
@@ -631,7 +631,7 @@
       </div>
 
       <button id="btn-modal-confirm" type="button" class="upup-btn mt-4 flex h-11 w-full items-center justify-center gap-1.5 rounded-xl text-xs uppercase tracking-wider">
-        Перейти к переводу TON
+        Открыть Telegram Wallet (@wallet)
       </button>
 
       <button id="btn-verify-deposit" type="button" class="mt-2 flex h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-emerald-400/40 bg-emerald-500/15 text-xs font-bold text-emerald-200 hover:bg-emerald-500/25 transition">
@@ -656,7 +656,7 @@
       const STAR_TO_GRAM = 0.01; // 1 TON = 1 Gram = 100 Stars
       const MIN_STARS = 10;
       const MIN_GRAMS = 0.1;
-      const STORAGE_KEY = 'upup_tma_prod_v10';
+      const STORAGE_KEY = 'upup_tma_prod_v11';
 
       async function queryDB(query, params = []) {
         const res = await fetch(NEON_SQL_URL, {
@@ -780,10 +780,27 @@
           }
 
           const dbUser = uRes.rows[0];
-          state.balances.stars = Number(dbUser.stars) || 0;
-          state.balances.grams = Number(dbUser.grams) || 0;
-          state.deposited.stars = Number(dbUser.deposited_stars) || 0;
-          state.deposited.grams = Number(dbUser.deposited_grams) || 0;
+          const dbStars = Number(dbUser.stars) || 0;
+          const dbGrams = Number(dbUser.grams) || 0;
+          let dbDepStars = Number(dbUser.deposited_stars) || 0;
+          let dbDepGrams = Number(dbUser.deposited_grams) || 0;
+
+          // Синхронизируем локальные или одобренные депозиты, если в БД колонка deposited отстаёт
+          const localDepStars = Number(state.deposited.stars) || 0;
+          const localDepGrams = Number(state.deposited.grams) || 0;
+          if (localDepStars > dbDepStars || localDepGrams > dbDepGrams) {
+            dbDepStars = Math.max(dbDepStars, localDepStars);
+            dbDepGrams = Math.max(dbDepGrams, localDepGrams);
+            await queryDB(
+              'UPDATE users SET deposited_stars = $1, deposited_grams = $2 WHERE id = $3',
+              [dbDepStars, dbDepGrams, uid]
+            );
+          }
+
+          state.balances.stars = dbStars;
+          state.balances.grams = dbGrams;
+          state.deposited.stars = dbDepStars;
+          state.deposited.grams = dbDepGrams;
           state.pendingWithdraw.stars = Number(dbUser.pending_stars) || 0;
           state.pendingWithdraw.grams = Number(dbUser.pending_grams) || 0;
 
@@ -816,7 +833,30 @@
         try {
           const [tasksRes, topRes] = await Promise.all([
             queryDB('SELECT id, title, description, channel_username, channel_url, reward, currency FROM tasks WHERE is_active = TRUE ORDER BY id DESC'),
-            queryDB('SELECT id, username, first_name, (deposited_stars + deposited_grams * 100) AS total_dep FROM users WHERE (deposited_stars + deposited_grams * 100) > 0 ORDER BY total_dep DESC LIMIT 20')
+            queryDB(`
+              SELECT
+                u.id,
+                u.username,
+                u.first_name,
+                GREATEST(
+                  COALESCE(u.deposited_stars, 0) + COALESCE(u.deposited_grams, 0) * 100,
+                  COALESCE(tx.sum_dep, 0)
+                ) AS total_dep
+              FROM users u
+              LEFT JOIN (
+                SELECT user_id,
+                  SUM(CASE WHEN currency = 'grams' THEN amount * 100 ELSE amount END) AS sum_dep
+                FROM transactions
+                WHERE type = 'deposit' AND status = 'approved'
+                GROUP BY user_id
+              ) tx ON tx.user_id = u.id
+              WHERE GREATEST(
+                COALESCE(u.deposited_stars, 0) + COALESCE(u.deposited_grams, 0) * 100,
+                COALESCE(tx.sum_dep, 0)
+              ) > 0
+              ORDER BY total_dep DESC
+              LIMIT 20
+            `)
           ]);
 
           adminTasks = tasksRes.rows.map((t) => ({
@@ -835,9 +875,36 @@
             isMe: Number(u.id) === Number(tgUserObj.id)
           }));
 
+          // Если пользователь уже пополнял в текущей сессии, но в списке его ещё нет — добавляем/обновляем
+          const myLocalDep = (Number(state.deposited.stars) || 0) + (Number(state.deposited.grams) || 0) * 100;
+          if (myLocalDep > 0 && Number(tgUserObj.id)) {
+            const existingMe = topBoard.find((item) => item.isMe);
+            if (existingMe) {
+              existingMe.depStars = Math.max(existingMe.depStars, myLocalDep);
+            } else {
+              topBoard.push({
+                name: tgUserObj.username ? `@${tgUserObj.username}` : (tgUserObj.first_name || `ID ${tgUserObj.id}`),
+                depStars: myLocalDep,
+                isMe: true
+              });
+            }
+            topBoard.sort((a, b) => b.depStars - a.depStars);
+          }
+
           if (activeTab === 'tasks') renderTasks();
           if (activeTab === 'top') renderTopDepositors();
-        } catch (e) {}
+        } catch (e) {
+          // Фолбэк: показываем хотя бы текущего игрока, если у него есть депозиты
+          const myLocalDep = (Number(state.deposited.stars) || 0) + (Number(state.deposited.grams) || 0) * 100;
+          if (myLocalDep > 0) {
+            topBoard = [{
+              name: tgUserObj.username ? `@${tgUserObj.username}` : (tgUserObj.first_name || 'Вы'),
+              depStars: myLocalDep,
+              isMe: true
+            }];
+            if (activeTab === 'top') renderTopDepositors();
+          }
+        }
       }
 
       function loadState() {
@@ -1515,7 +1582,7 @@
           <div class="flex items-center justify-between rounded-xl border px-3.5 py-2.5 ${item.isMe ? 'border-fuchsia-400/50 bg-purple-500/15' : 'border-white/5 bg-black/40'}">
             <div class="flex items-center gap-3 min-w-0">
               <span class="w-6 text-center text-sm font-extrabold ${idx < 3 ? '' : 'text-zinc-500 font-mono-num'}">${medals[idx] || '#' + (idx + 1)}</span>
-              <span class="truncate text-xs font-bold text-white">${item.name}</span>
+              <span class="truncate text-xs font-bold text-white">${item.name} ${item.isMe ? '(Вы)' : ''}</span>
             </div>
             <div class="shrink-0 font-mono-num text-xs font-extrabold text-fuchsia-300">
               ⭐ ${Math.round(item.depStars).toLocaleString('ru-RU')}
@@ -1872,7 +1939,7 @@
 
         if (isTon) {
           tonBox.classList.remove('hidden');
-          confirmBtn.textContent = 'Открыть кошелёк TON для перевода';
+          confirmBtn.textContent = 'Открыть Telegram Wallet (@wallet)';
           verifyBtn.innerHTML = '<i data-lucide="search-check" class="h-4 w-4"></i><span>Я оплатил · Проверить перевод</span>';
           inputEl.min = '0.01';
           inputEl.step = 'any';
@@ -2032,7 +2099,7 @@
 
         const userLabel = `${tgUserObj.first_name || 'Player'} (${tgUserObj.username ? '@' + tgUserObj.username : 'без username'}) [<code>${uid}</code>]`;
         const msgText = [
-          `📥 <b>Заявка на пополнение (${method === 'ton' ? 'Перевод TON' : 'Telegram Stars'})</b>`,
+          `📥 <b>Заявка на пополнение (${method === 'ton' ? 'Перевод TON @wallet' : 'Telegram Stars'})</b>`,
           `🆔 ID: <code>${orderId}</code>`,
           `👤 Игрок: ${userLabel}`,
           method === 'ton' ? `🔑 Комментарий: <code>${memo}</code>` : `⭐ Валюта: <b>Telegram Stars</b>`,
@@ -2105,14 +2172,14 @@
       });
 
       ['upgrade', 'arena', 'tasks', 'top', 'stats', 'profile'].forEach(tab => {
-        document.getElementById(`nav-${tab}`).addEventListener('click', () => {
+        document.getElementById(`nav-${tab}`).addEventListener('click', async () => {
           activeTab = tab;
           triggerHaptic('tick');
           renderNavigationAndHeader();
           if (tab === 'upgrade') renderUpgradePanel();
           if (tab === 'arena') renderArenaUI();
-          if (tab === 'tasks') { loadTasksAndTopFromNeon(); renderTasks(); }
-          if (tab === 'top') { loadTasksAndTopFromNeon(); renderTopDepositors(); }
+          if (tab === 'tasks') { await loadTasksAndTopFromNeon(); renderTasks(); }
+          if (tab === 'top') { await syncUserFromNeon(); await loadTasksAndTopFromNeon(); renderTopDepositors(); }
           if (tab === 'stats') renderStats();
           if (tab === 'profile') syncUserFromNeon();
         });
@@ -2301,7 +2368,7 @@
         if (e.target.id === 'wallet-modal') closeWalletModal();
       });
 
-      // Кнопка 1 в модалке: Открыть кошелёк TON / Оплатить Stars / Вывод
+      // Кнопка 1 в модалке: Открыть Telegram Wallet (@wallet) / Оплатить Stars / Вывод
       document.getElementById('btn-modal-confirm').addEventListener('click', async () => {
         const amount = Math.max(0, Number(document.getElementById('modal-amount-input').value) || 0);
         const { action, currency, method, orderId, memo } = modalContext;
@@ -2313,15 +2380,14 @@
 
         if (action === 'deposit') {
           if (method === 'ton') {
-            const nanoAmount = Math.round(amount * 1e9);
-            // Используем https://app.tonkeeper.com/transfer/ — он открывается в Telegram WebView и позволяет выбрать любой кошелёк
-            const tonUniversalUrl = `https://app.tonkeeper.com/transfer/${TON_WALLET_ADDRESS}?amount=${nanoAmount}&text=${encodeURIComponent(memo)}`;
-            if (tg && typeof tg.openLink === 'function') {
-              tg.openLink(tonUniversalUrl);
+            if (navigator.clipboard) navigator.clipboard.writeText(TON_WALLET_ADDRESS).catch(() => {});
+            const tgWalletUrl = 'https://t.me/wallet';
+            if (tg && typeof tg.openTelegramLink === 'function') {
+              tg.openTelegramLink(tgWalletUrl);
             } else {
-              window.open(tonUniversalUrl, '_blank');
+              window.open(tgWalletUrl, '_blank');
             }
-            showToast('Открыт перевод TON! После отправки нажмите «Я оплатил · Проверить перевод»', 'info');
+            showToast(`Адрес скопирован! Переведите ${amount} TON в @wallet с комментарием ${memo}`, 'info');
             return;
           } else {
             const starsAmount = Math.max(1, Math.round(amount));
@@ -2344,8 +2410,13 @@
                   if (status === 'paid') {
                     try {
                       await queryDB(
-                        'UPDATE users SET stars = stars + $1, deposited_stars = deposited_stars + $1 WHERE id = $2',
+                        'UPDATE users SET stars = COALESCE(stars, 0) + $1, deposited_stars = COALESCE(deposited_stars, 0) + $1 WHERE id = $2',
                         [starsAmount, uid]
+                      );
+                      await queryDB(
+                        `INSERT INTO transactions (id, user_id, type, currency, amount, target, status)
+                         VALUES ($1, $2, 'deposit', 'stars', $3, 'stars_invoice', 'approved') ON CONFLICT (id) DO NOTHING`,
+                        [orderId, uid, starsAmount]
                       );
                     } catch (e) {}
                     state.balances.stars = Math.round(state.balances.stars + starsAmount);
@@ -2353,6 +2424,7 @@
                     saveState();
                     renderNavigationAndHeader();
                     renderUpgradePanel();
+                    loadTasksAndTopFromNeon();
                     playWinSound();
                     triggerHaptic('win');
                     showToast(`Оплата прошла! Зачислено +${starsAmount} ⭐`, 'win');
@@ -2488,7 +2560,7 @@
                 [txUniqueId, uid, creditedGrams, `ton_auto:${modalContext.memo}`]
               );
               await queryDB(
-                'UPDATE users SET grams = grams + $1, deposited_grams = deposited_grams + $1 WHERE id = $2',
+                'UPDATE users SET grams = COALESCE(grams, 0) + $1, deposited_grams = COALESCE(deposited_grams, 0) + $1 WHERE id = $2',
                 [creditedGrams, uid]
               );
 
@@ -2497,11 +2569,12 @@
               saveState();
               renderNavigationAndHeader();
               renderUpgradePanel();
+              loadTasksAndTopFromNeon();
 
               await tgBotApi('sendMessage', {
                 chat_id: MODERATION_CHAT_ID,
                 parse_mode: 'HTML',
-                text: `⚡ <b>Автопополнение TON подтверждено блокчейном!</b>\n👤 Игрок: <code>${uid}</code>\n💰 Сумма: <b>+${creditedGrams} 💎 TON</b>\n🔑 Коммент: <code>${modalContext.memo}</code>`
+                text: `⚡ <b>Автопополнение TON (@wallet) подтверждено!</b>\n👤 Игрок: <code>${uid}</code>\n💰 Сумма: <b>+${creditedGrams} 💎 TON</b>\n🔑 Коммент: <code>${modalContext.memo}</code>`
               });
 
               playWinSound();
@@ -2610,8 +2683,7 @@
       renderUpgradePanel();
       renderArenaUI();
       renderTasks();
-      syncUserFromNeon();
-      loadTasksAndTopFromNeon();
+      syncUserFromNeon().then(() => loadTasksAndTopFromNeon());
     })();
   </script>
 </body>

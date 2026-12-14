@@ -380,7 +380,6 @@
               <div id="tg-avatar-fallback" class="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-purple-600 to-pink-600 text-2xl font-extrabold text-white shadow-lg shadow-purple-500/30">
                 U
               </div>
-              <span id="tg-premium-badge" class="hidden absolute -bottom-1.5 -right-1.5 rounded-full border border-[#0b0812] bg-gradient-to-r from-purple-500 to-fuchsia-500 px-1.5 py-0.5 text-[9px] font-extrabold text-white">PRO</span>
             </div>
             <div class="min-w-0">
               <h2 id="tg-fullname" class="truncate text-lg font-extrabold text-white">Telegram Player</h2>
@@ -391,7 +390,7 @@
               </div>
               <div class="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
                 <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
-                <span id="tg-env-status">Telegram WebApp подключён</span>
+                <span id="tg-env-status">Аккаунт подключён</span>
               </div>
             </div>
           </div>
@@ -561,7 +560,21 @@
           <i data-lucide="x" class="h-4 w-4"></i>
         </button>
       </div>
-      <p id="modal-subtitle" class="mt-1 text-xs text-zinc-400">Прямой перевод TON · Курс: 1 TON = 1 💎 = 100 ⭐</p>
+      <p id="modal-subtitle" class="mt-1 text-xs text-zinc-400">Выберите способ и введите любую сумму</p>
+
+      <!-- Deposit Methods: TON Transfer & Telegram Stars -->
+      <div id="deposit-methods-box" class="mt-3 grid grid-cols-2 gap-2">
+        <button type="button" data-pay-method="ton" class="pay-method-btn flex flex-col items-center justify-center rounded-xl border border-fuchsia-400 bg-purple-500/20 p-2.5 text-center transition">
+          <span class="text-base">💎</span>
+          <span class="mt-0.5 text-xs font-bold text-white">Перевод TON</span>
+          <span class="text-[9px] text-fuchsia-300">1 TON = 1 💎</span>
+        </button>
+        <button type="button" data-pay-method="stars" class="pay-method-btn flex flex-col items-center justify-center rounded-xl border border-white/10 bg-[#08060d] p-2.5 text-center transition">
+          <span class="text-base">⭐</span>
+          <span class="mt-0.5 text-xs font-bold text-zinc-300">Telegram Stars</span>
+          <span class="text-[9px] text-zinc-400">От 1 ⭐</span>
+        </button>
+      </div>
 
       <!-- Withdraw Target -->
       <div id="withdraw-target-box" class="mt-3 hidden">
@@ -602,7 +615,7 @@
           </button>
         </div>
         <p class="text-[10px] leading-snug text-zinc-400">
-          Укажите этот комментарий при переводе. После отправки нажмите кнопку проверки ниже — баланс зачислится автоматически.
+          Переведите нужную сумму на адрес выше с указанным комментарием, затем нажмите «Я оплатил · Проверить перевод».
         </p>
       </div>
 
@@ -612,7 +625,7 @@
           <i data-lucide="alert-triangle" class="mt-0.5 h-4 w-4 shrink-0 text-amber-400"></i>
           <div class="text-[11px] leading-relaxed text-amber-100">
             <b>Заявка передана модератору.</b><br/>
-            Перевод пока не виден в сети — администратор проверит поступление и подтвердит в чате выдач.
+            Администратор проверит поступление и подтвердит зачисление в чате выдач.
           </div>
         </div>
       </div>
@@ -643,7 +656,7 @@
       const STAR_TO_GRAM = 0.01; // 1 TON = 1 Gram = 100 Stars
       const MIN_STARS = 10;
       const MIN_GRAMS = 0.1;
-      const STORAGE_KEY = 'upup_tma_prod_v9';
+      const STORAGE_KEY = 'upup_tma_prod_v10';
 
       async function queryDB(query, params = []) {
         const res = await fetch(NEON_SQL_URL, {
@@ -691,7 +704,7 @@
       let isSpinning = false;
       let pointerAngleDeg = 0;
       let audioCtx = null;
-      let modalContext = { action: 'deposit', currency: 'grams', orderId: null, memo: '' };
+      let modalContext = { action: 'deposit', currency: 'grams', method: 'ton', orderId: null, memo: '' };
       let tgUserObj = { id: 0, username: '', first_name: 'Telegram User', is_premium: false };
 
       const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
@@ -721,7 +734,6 @@
         const idEl = document.getElementById('tg-id');
         const fallbackEl = document.getElementById('tg-avatar-fallback');
         const imgEl = document.getElementById('tg-avatar-img');
-        const premEl = document.getElementById('tg-premium-badge');
         const envEl = document.getElementById('tg-env-status');
 
         if (user) {
@@ -736,7 +748,6 @@
             imgEl.classList.remove('hidden');
             fallbackEl.classList.add('hidden');
           }
-          if (user.is_premium) premEl.classList.remove('hidden');
           envEl.textContent = 'Аккаунт подключён';
         } else {
           fullNameEl.textContent = 'Telegram Guest';
@@ -934,7 +945,7 @@
           el.style.opacity = '0';
           el.style.transform = 'translateY(-6px)';
           setTimeout(() => el.remove(), 280);
-        }, 3200);
+        }, 3500);
       }
 
       // ==================== UPGRADE WHEEL ====================
@@ -1816,18 +1827,26 @@
         }
       }
 
-      // ==================== WALLET MODAL & TON BLOCKCHAIN CHECK ====================
+      // ==================== WALLET MODAL & TON / STARS ====================
       function updateModalCalculator() {
         const val = Math.max(0, Number(document.getElementById('modal-amount-input').value) || 0);
         const calcEl = document.getElementById('modal-ton-calc');
         const unitEl = document.getElementById('modal-amount-unit');
 
         if (modalContext.action === 'deposit') {
-          unitEl.textContent = '💎 TON';
-          const starsEq = Math.round(val * 100);
-          calcEl.textContent = val > 0
-            ? `Зачислится: ${val.toFixed(2)} 💎 Grams (эквивалент ${starsEq.toLocaleString('ru-RU')} ⭐)`
-            : 'Курс: 1 TON = 1 💎 Gram = 100 ⭐';
+          if (modalContext.method === 'ton') {
+            unitEl.textContent = '💎 TON';
+            const starsEq = Math.round(val * 100);
+            calcEl.textContent = val > 0
+              ? `Зачислится: ${val.toFixed(2)} 💎 Grams (эквивалент ${starsEq.toLocaleString('ru-RU')} ⭐)`
+              : 'Курс: 1 TON = 1 💎 Gram = 100 ⭐';
+          } else {
+            unitEl.textContent = '⭐ STARS';
+            const starsInt = Math.max(0, Math.round(val));
+            calcEl.textContent = starsInt > 0
+              ? `К оплате: ${starsInt.toLocaleString('ru-RU')} Telegram Stars (≈ ${(starsInt * 0.01).toFixed(2)} 💎)`
+              : 'Минимум: 1 ⭐ · Оплата через Telegram Stars';
+          }
         } else {
           unitEl.textContent = modalContext.currency === 'stars' ? '⭐ STARS' : '💎 TON';
           calcEl.textContent = modalContext.currency === 'stars'
@@ -1836,11 +1855,66 @@
         }
       }
 
+      function updatePayMethodUI() {
+        const isTon = modalContext.method === 'ton';
+        const presetsEl = document.getElementById('modal-presets');
+        const inputEl = document.getElementById('modal-amount-input');
+        const confirmBtn = document.getElementById('btn-modal-confirm');
+        const verifyBtn = document.getElementById('btn-verify-deposit');
+        const tonBox = document.getElementById('ton-payment-details');
+
+        document.querySelectorAll('.pay-method-btn').forEach(btn => {
+          const active = btn.dataset.payMethod === modalContext.method;
+          btn.className = active
+            ? 'pay-method-btn flex flex-col items-center justify-center rounded-xl border border-fuchsia-400 bg-purple-500/25 p-2.5 text-center transition'
+            : 'pay-method-btn flex flex-col items-center justify-center rounded-xl border border-white/10 bg-[#08060d] p-2.5 text-center transition';
+        });
+
+        if (isTon) {
+          tonBox.classList.remove('hidden');
+          confirmBtn.textContent = 'Открыть кошелёк TON для перевода';
+          verifyBtn.innerHTML = '<i data-lucide="search-check" class="h-4 w-4"></i><span>Я оплатил · Проверить перевод</span>';
+          inputEl.min = '0.01';
+          inputEl.step = 'any';
+          inputEl.value = 0.5;
+          const presets = [0.15, 0.5, 1, 5];
+          presetsEl.innerHTML = presets.map(val => `
+            <button type="button" data-preset="${val}" class="modal-preset-btn font-mono-num h-9 rounded-lg border border-purple-500/25 bg-purple-500/10 text-xs font-bold text-purple-200 hover:bg-purple-500/25 transition">
+              ${val} 💎
+            </button>
+          `).join('');
+        } else {
+          tonBox.classList.add('hidden');
+          confirmBtn.textContent = 'Оплатить Telegram Stars';
+          verifyBtn.innerHTML = '<i data-lucide="send" class="h-4 w-4"></i><span>Я оплатил · Отправить на проверку</span>';
+          inputEl.min = '1';
+          inputEl.step = '1';
+          inputEl.value = 15;
+          const presets = [1, 15, 50, 250];
+          presetsEl.innerHTML = presets.map(val => `
+            <button type="button" data-preset="${val}" class="modal-preset-btn font-mono-num h-9 rounded-lg border border-purple-500/25 bg-purple-500/10 text-xs font-bold text-purple-200 hover:bg-purple-500/25 transition">
+              ${val} ⭐
+            </button>
+          `).join('');
+        }
+
+        document.querySelectorAll('.modal-preset-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            inputEl.value = btn.dataset.preset;
+            updateModalCalculator();
+          });
+        });
+
+        if (window.lucide) lucide.createIcons();
+        updateModalCalculator();
+      }
+
       function openWalletModal(action, currency) {
         const randMemo = `UPUP${Math.floor(1000 + Math.random() * 9000)}`;
         modalContext = {
           action,
           currency,
+          method: currency === 'stars' ? 'stars' : 'ton',
           orderId: `${action === 'deposit' ? 'DEP' : 'WDR'}_${Date.now()}_${Math.floor(100 + Math.random() * 900)}`,
           memo: randMemo
         };
@@ -1848,6 +1922,7 @@
         const modal = document.getElementById('wallet-modal');
         const title = document.getElementById('modal-title');
         const sub = document.getElementById('modal-subtitle');
+        const methodsBox = document.getElementById('deposit-methods-box');
         const targetBox = document.getElementById('withdraw-target-box');
         const presetsEl = document.getElementById('modal-presets');
         const inputEl = document.getElementById('modal-amount-input');
@@ -1861,28 +1936,21 @@
         document.getElementById('ton-memo-code').textContent = randMemo;
 
         if (action === 'deposit') {
-          title.textContent = 'Пополнение переводом TON';
-          sub.textContent = 'Введите любую сумму · 1 TON = 1 💎 = 100 ⭐';
-          amountLabel.textContent = 'Сумма пополнения в TON (можно ввести любую):';
+          title.textContent = 'Пополнение баланса';
+          sub.textContent = '1 TON = 1 💎 = 100 ⭐ · Можно ввести любую сумму';
+          amountLabel.textContent = 'Сумма пополнения (можно ввести любую):';
+          methodsBox.classList.remove('hidden');
           targetBox.classList.add('hidden');
-          tonBox.classList.remove('hidden');
-          confirmBtn.textContent = 'Открыть кошелёк для перевода';
           verifyBtn.classList.remove('hidden');
           verifyBtn.classList.add('flex');
-
-          const presets = [0.15, 0.5, 1, 5];
-          inputEl.value = 0.5;
-          presetsEl.innerHTML = presets.map(val => `
-            <button type="button" data-preset="${val}" class="modal-preset-btn font-mono-num h-9 rounded-lg border border-purple-500/25 bg-purple-500/10 text-xs font-bold text-purple-200 hover:bg-purple-500/25 transition">
-              ${val} 💎
-            </button>
-          `).join('');
+          updatePayMethodUI();
         } else {
           const isStars = currency === 'stars';
           const presets = isStars ? [15, 50, 250, 1000] : [0.15, 1, 5, 25];
           title.textContent = `Вывод ${isStars ? '⭐ Stars' : '💎 TON / Grams'}`;
           sub.textContent = `Доступно: ${currIcon(currency)} ${formatVal(state.balances[currency], currency)}`;
           amountLabel.textContent = 'Сумма вывода (можно ввести любую):';
+          methodsBox.classList.add('hidden');
           targetBox.classList.remove('hidden');
           tonBox.classList.add('hidden');
           confirmBtn.textContent = 'Создать заявку на вывод';
@@ -1896,16 +1964,15 @@
               ${val}
             </button>
           `).join('');
+          document.querySelectorAll('.modal-preset-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+              inputEl.value = btn.dataset.preset;
+              updateModalCalculator();
+            });
+          });
+          updateModalCalculator();
         }
 
-        document.querySelectorAll('.modal-preset-btn').forEach(btn => {
-          btn.addEventListener('click', () => {
-            inputEl.value = btn.dataset.preset;
-            updateModalCalculator();
-          });
-        });
-
-        updateModalCalculator();
         modal.classList.remove('hidden');
         modal.classList.add('flex');
       }
@@ -1949,27 +2016,31 @@
       }
 
       async function createDepositModerationTicket(amount, currency, method, reasonText) {
-        const uid = Number(tgUserObj.id);
+        const uid = Number(tgUserObj.id) || 0;
         const { orderId, memo } = modalContext;
         const icon = currency === 'stars' ? '⭐' : '💎';
 
-        await queryDB(
-          `INSERT INTO transactions (id, user_id, type, method, currency, amount, target, status)
-           VALUES ($1, $2, 'deposit', $3, $4, $5, $6, 'pending') ON CONFLICT (id) DO NOTHING`,
-          [orderId, uid, method, currency, Number(amount), memo || '']
-        );
+        try {
+          await queryDB(
+            `INSERT INTO transactions (id, user_id, type, currency, amount, target, status)
+             VALUES ($1, $2, 'deposit', $3, $4, $5, 'pending') ON CONFLICT (id) DO NOTHING`,
+            [orderId, uid, currency, Number(amount), `${method}:${memo || ''}`]
+          );
+        } catch (dbErr) {
+          console.warn('DB insert warning:', dbErr);
+        }
 
         const userLabel = `${tgUserObj.first_name || 'Player'} (${tgUserObj.username ? '@' + tgUserObj.username : 'без username'}) [<code>${uid}</code>]`;
         const msgText = [
-          `📥 <b>Заявка на пополнение (перевод TON)</b>`,
+          `📥 <b>Заявка на пополнение (${method === 'ton' ? 'Перевод TON' : 'Telegram Stars'})</b>`,
           `🆔 ID: <code>${orderId}</code>`,
           `👤 Игрок: ${userLabel}`,
-          `🔑 Комментарий: <code>${memo}</code>`,
+          method === 'ton' ? `🔑 Комментарий: <code>${memo}</code>` : `⭐ Валюта: <b>Telegram Stars</b>`,
           `💰 Сумма: <b>${amount} ${icon}</b>`,
           `ℹ️ Статус: ${reasonText}`
         ].join('\n');
 
-        await tgBotApi('sendMessage', {
+        const tgRes = await tgBotApi('sendMessage', {
           chat_id: MODERATION_CHAT_ID,
           text: msgText,
           parse_mode: 'HTML',
@@ -1980,10 +2051,21 @@
             ]]
           }
         });
+
+        if (!tgRes || !tgRes.ok) {
+          throw new Error(tgRes?.description || 'Не удалось отправить сообщение в чат модерации');
+        }
       }
 
       // ==================== EVENT LISTENERS ====================
       document.getElementById('modal-amount-input').addEventListener('input', updateModalCalculator);
+
+      document.querySelectorAll('.pay-method-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          modalContext.method = btn.dataset.payMethod;
+          updatePayMethodUI();
+        });
+      });
 
       document.getElementById('btn-copy-ton-addr').addEventListener('click', () => {
         if (navigator.clipboard) navigator.clipboard.writeText(TON_WALLET_ADDRESS).catch(() => {});
@@ -2019,7 +2101,7 @@
 
       document.getElementById('btn-header-topup').addEventListener('click', () => {
         triggerHaptic('impact');
-        openWalletModal('deposit', 'grams');
+        openWalletModal('deposit', state.currency);
       });
 
       ['upgrade', 'arena', 'tasks', 'top', 'stats', 'profile'].forEach(tab => {
@@ -2219,10 +2301,10 @@
         if (e.target.id === 'wallet-modal') closeWalletModal();
       });
 
-      // Кнопка 1 в модалке: Открыть кошелёк для перевода TON / Вывод
+      // Кнопка 1 в модалке: Открыть кошелёк TON / Оплатить Stars / Вывод
       document.getElementById('btn-modal-confirm').addEventListener('click', async () => {
         const amount = Math.max(0, Number(document.getElementById('modal-amount-input').value) || 0);
-        const { action, currency, orderId, memo } = modalContext;
+        const { action, currency, method, orderId, memo } = modalContext;
         const uid = Number(tgUserObj.id);
         if (amount <= 0) {
           showToast('Введите сумму больше 0', 'lose');
@@ -2230,15 +2312,69 @@
         }
 
         if (action === 'deposit') {
-          const nanoAmount = Math.round(amount * 1e9);
-          const tonLink = `ton://transfer/${TON_WALLET_ADDRESS}?amount=${nanoAmount}&text=${encodeURIComponent(memo)}`;
-          if (tg && typeof tg.openLink === 'function') {
-            tg.openLink(tonLink);
+          if (method === 'ton') {
+            const nanoAmount = Math.round(amount * 1e9);
+            // Используем https://app.tonkeeper.com/transfer/ — он открывается в Telegram WebView и позволяет выбрать любой кошелёк
+            const tonUniversalUrl = `https://app.tonkeeper.com/transfer/${TON_WALLET_ADDRESS}?amount=${nanoAmount}&text=${encodeURIComponent(memo)}`;
+            if (tg && typeof tg.openLink === 'function') {
+              tg.openLink(tonUniversalUrl);
+            } else {
+              window.open(tonUniversalUrl, '_blank');
+            }
+            showToast('Открыт перевод TON! После отправки нажмите «Я оплатил · Проверить перевод»', 'info');
+            return;
           } else {
-            window.open(tonLink, '_blank');
+            const starsAmount = Math.max(1, Math.round(amount));
+            const confirmBtn = document.getElementById('btn-modal-confirm');
+            confirmBtn.disabled = true;
+            confirmBtn.textContent = 'Создаём счёт Stars...';
+
+            try {
+              const invRes = await tgBotApi('createInvoiceLink', {
+                title: 'Пополнение UpUp',
+                description: `Пополнение баланса на ${starsAmount} ⭐`,
+                payload: `${orderId}:${uid}:${starsAmount}`,
+                provider_token: '',
+                currency: 'XTR',
+                prices: [{ label: `${starsAmount} Stars`, amount: starsAmount }]
+              });
+
+              if (invRes && invRes.ok && invRes.result && tg && typeof tg.openInvoice === 'function') {
+                tg.openInvoice(invRes.result, async (status) => {
+                  if (status === 'paid') {
+                    try {
+                      await queryDB(
+                        'UPDATE users SET stars = stars + $1, deposited_stars = deposited_stars + $1 WHERE id = $2',
+                        [starsAmount, uid]
+                      );
+                    } catch (e) {}
+                    state.balances.stars = Math.round(state.balances.stars + starsAmount);
+                    state.deposited.stars = Math.round(state.deposited.stars + starsAmount);
+                    saveState();
+                    renderNavigationAndHeader();
+                    renderUpgradePanel();
+                    playWinSound();
+                    triggerHaptic('win');
+                    showToast(`Оплата прошла! Зачислено +${starsAmount} ⭐`, 'win');
+                    closeWalletModal();
+                  }
+                });
+              } else {
+                const botUrl = `https://t.me/${BOT_USERNAME}?start=deposit_${starsAmount}`;
+                if (tg && typeof tg.openTelegramLink === 'function') {
+                  tg.openTelegramLink(botUrl);
+                } else {
+                  window.open(botUrl, '_blank');
+                }
+              }
+            } catch (e) {
+              showToast('Откройте бота для оплаты Stars или нажмите «Отправить на проверку»', 'info');
+            } finally {
+              confirmBtn.disabled = false;
+              confirmBtn.textContent = 'Оплатить Telegram Stars';
+            }
+            return;
           }
-          showToast('Кошелёк открыт! После перевода нажмите «Я оплатил · Проверить перевод»', 'info');
-          return;
         } else {
           if (!uid) return;
           if (currency === 'stars' && amount < 15) {
@@ -2318,69 +2454,82 @@
         }
       });
 
-      // Кнопка 2 в модалке: Автопроверка перевода TON в блокчейне -> если не найдено, уходит модератору
+      // Кнопка 2 в модалке: Проверка перевода TON или отправка Stars на модерацию
       document.getElementById('btn-verify-deposit').addEventListener('click', async () => {
         const amount = Math.max(0, Number(document.getElementById('modal-amount-input').value) || 0);
         const uid = Number(tgUserObj.id);
-        if (amount <= 0 || !uid) return;
+        const isTon = modalContext.method === 'ton';
+        if (amount <= 0) {
+          showToast('Введите сумму пополнения', 'lose');
+          return;
+        }
 
         const verifyBtn = document.getElementById('btn-verify-deposit');
         verifyBtn.disabled = true;
-        verifyBtn.innerHTML = '<span>Проверяем перевод TON...</span>';
+        verifyBtn.innerHTML = '<span>Проверяем...</span>';
 
         try {
-          const foundTx = await verifyTonBlockchainTransfer(amount, modalContext.memo);
+          if (isTon) {
+            const foundTx = await verifyTonBlockchainTransfer(amount, modalContext.memo);
 
-          if (foundTx) {
-            const txUniqueId = `TON_${foundTx.hash}`;
-            const exists = await queryDB('SELECT 1 FROM transactions WHERE id = $1', [txUniqueId]);
+            if (foundTx && uid) {
+              const txUniqueId = `TON_${foundTx.hash}`;
+              const exists = await queryDB('SELECT 1 FROM transactions WHERE id = $1', [txUniqueId]);
 
-            if (exists.rows.length > 0) {
-              showToast('Этот перевод уже был зачислен ранее!', 'lose');
-              verifyBtn.disabled = false;
-              verifyBtn.innerHTML = '<i data-lucide="search-check" class="h-4 w-4"></i><span>Я оплатил · Проверить перевод</span>';
-              if (window.lucide) lucide.createIcons();
+              if (exists.rows.length > 0) {
+                showToast('Этот перевод уже был зачислен ранее!', 'lose');
+                return;
+              }
+
+              const creditedGrams = +(foundTx.amountTon).toFixed(2);
+              await queryDB(
+                `INSERT INTO transactions (id, user_id, type, currency, amount, target, status)
+                 VALUES ($1, $2, 'deposit', 'grams', $3, $4, 'approved')`,
+                [txUniqueId, uid, creditedGrams, `ton_auto:${modalContext.memo}`]
+              );
+              await queryDB(
+                'UPDATE users SET grams = grams + $1, deposited_grams = deposited_grams + $1 WHERE id = $2',
+                [creditedGrams, uid]
+              );
+
+              state.balances.grams = +(state.balances.grams + creditedGrams).toFixed(2);
+              state.deposited.grams = +(state.deposited.grams + creditedGrams).toFixed(2);
+              saveState();
+              renderNavigationAndHeader();
+              renderUpgradePanel();
+
+              await tgBotApi('sendMessage', {
+                chat_id: MODERATION_CHAT_ID,
+                parse_mode: 'HTML',
+                text: `⚡ <b>Автопополнение TON подтверждено блокчейном!</b>\n👤 Игрок: <code>${uid}</code>\n💰 Сумма: <b>+${creditedGrams} 💎 TON</b>\n🔑 Коммент: <code>${modalContext.memo}</code>`
+              });
+
+              playWinSound();
+              triggerHaptic('win');
+              showToast(`Перевод найден! Зачислено +${creditedGrams} 💎 TON`, 'win');
+              closeWalletModal();
               return;
             }
-
-            const creditedGrams = +(foundTx.amountTon).toFixed(2);
-            await queryDB(
-              `INSERT INTO transactions (id, user_id, type, method, currency, amount, target, status)
-               VALUES ($1, $2, 'deposit', 'ton_auto', 'grams', $3, $4, 'approved')`,
-              [txUniqueId, uid, creditedGrams, modalContext.memo]
-            );
-            await queryDB(
-              'UPDATE users SET grams = grams + $1, deposited_grams = deposited_grams + $1 WHERE id = $2',
-              [creditedGrams, uid]
-            );
-
-            state.balances.grams = +(state.balances.grams + creditedGrams).toFixed(2);
-            state.deposited.grams = +(state.deposited.grams + creditedGrams).toFixed(2);
-            saveState();
-            renderNavigationAndHeader();
-            renderUpgradePanel();
-
-            await tgBotApi('sendMessage', {
-              chat_id: MODERATION_CHAT_ID,
-              parse_mode: 'HTML',
-              text: `⚡ <b>Автопополнение TON подтверждено блокчейном!</b>\n👤 Игрок: <code>${uid}</code>\n💰 Сумма: <b>+${creditedGrams} 💎 TON</b>\n🔑 Коммент: <code>${modalContext.memo}</code>`
-            });
-
-            playWinSound();
-            triggerHaptic('win');
-            showToast(`Перевод найден! Зачислено +${creditedGrams} 💎 TON`, 'win');
-            closeWalletModal();
-          } else {
-            await createDepositModerationTicket(amount, 'grams', 'ton', 'Автопроверка не нашла перевод (передано модератору)');
-            document.getElementById('payment-moderation-alert').classList.remove('hidden');
-            triggerHaptic('lose');
-            showToast('Перевод пока не виден — заявка отправлена модератору!', 'info');
           }
-        } catch (e) {
-          showToast('Ошибка проверки платежа', 'lose');
+
+          const depCurrency = isTon ? 'grams' : 'stars';
+          const depAmount = isTon ? amount : Math.max(1, Math.round(amount));
+          await createDepositModerationTicket(
+            depAmount,
+            depCurrency,
+            modalContext.method,
+            isTon ? 'Автопроверка не нашла перевод (передано модератору)' : 'Ручная проверка оплаты Stars'
+          );
+          document.getElementById('payment-moderation-alert').classList.remove('hidden');
+          triggerHaptic('win');
+          showToast('Заявка успешно отправлена в чат модерации!', 'win');
+        } catch (err) {
+          showToast(`Ошибка отправки в чат: ${err.message}`, 'lose');
         } finally {
           verifyBtn.disabled = false;
-          verifyBtn.innerHTML = '<i data-lucide="search-check" class="h-4 w-4"></i><span>Я оплатил · Проверить перевод</span>';
+          verifyBtn.innerHTML = isTon
+            ? '<i data-lucide="search-check" class="h-4 w-4"></i><span>Я оплатил · Проверить перевод</span>'
+            : '<i data-lucide="send" class="h-4 w-4"></i><span>Я оплатил · Отправить на проверку</span>';
           if (window.lucide) lucide.createIcons();
         }
       });

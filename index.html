@@ -258,6 +258,10 @@
                 <i data-lucide="swords" class="h-4 w-4"></i>
                 <span>Влететь</span>
               </button>
+              <button id="btn-arena-leave" type="button" class="hidden h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3.5 text-xs font-bold uppercase tracking-wider text-rose-300 hover:bg-rose-500/25 transition">
+                <i data-lucide="undo-2" class="h-4 w-4"></i>
+                <span>Забрать</span>
+              </button>
             </div>
 
             <div id="arena-quick-row" class="grid grid-cols-4 gap-2"></div>
@@ -478,6 +482,28 @@
         </div>
       </div>
 
+      <!-- Promocode Block -->
+      <div class="cyber-card rounded-2xl p-4">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2.5">
+            <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-fuchsia-500/15 text-fuchsia-300">
+              <i data-lucide="ticket" class="h-4 w-4"></i>
+            </div>
+            <div>
+              <div class="text-xs font-bold text-white">Промокод</div>
+              <div class="text-[11px] text-zinc-400">Введите код для получения бонуса на баланс</div>
+            </div>
+          </div>
+        </div>
+        <div class="mt-3 flex gap-2">
+          <input id="promo-input" type="text" placeholder="Введите промокод..."
+            class="font-mono-num h-10 min-w-0 flex-1 rounded-xl border border-purple-500/25 bg-[#08060d] px-3.5 text-xs font-bold text-white outline-none focus:border-purple-400 transition" />
+          <button id="btn-activate-promo" type="button" class="upup-btn flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-xl px-4 text-xs uppercase tracking-wider">
+            <span>Активировать</span>
+          </button>
+        </div>
+      </div>
+
       <!-- Profile Settings -->
       <div class="cyber-card divide-y divide-white/5 rounded-2xl">
         <div class="flex items-center justify-between p-4">
@@ -597,11 +623,17 @@
 
       // Укажи URL своего бэкенда (когда поднимешь сервер бота)
       const API_BASE_URL = '';
-      const BOT_USERNAME = 'UpUpGameBot';
+      const BOT_USERNAME = 'UpUp_robot';
       const STAR_TO_GRAM = 0.01;
       const MIN_STARS = 10;
       const MIN_GRAMS = 0.1;
       const STORAGE_KEY = 'upup_tma_prod_v6';
+
+      // Встроенные промокоды (и задел под динамические из админ-панели бота)
+      const BUILTIN_PROMOS = {
+        'UPUP2027': { reward: 10, currency: 'stars' }
+      };
+      let adminPromos = {};
 
       // Полный ноль при старте — никакой халявы
       const DEFAULT_STATE = {
@@ -615,6 +647,7 @@
         deposited: { stars: 0, grams: 0 },
         pendingWithdraw: { stars: 0, grams: 0 },
         completedTasks: [],
+        usedPromos: [],
         history: []
       };
 
@@ -649,6 +682,15 @@
           else if (type === 'win') tg.HapticFeedback.notificationOccurred('success');
           else if (type === 'lose') tg.HapticFeedback.notificationOccurred('error');
         } catch (e) {}
+      }
+
+      function openBotDepositMenu() {
+        const botUrl = `https://t.me/${BOT_USERNAME}?start=deposit`;
+        if (tg && typeof tg.openTelegramLink === 'function') {
+          tg.openTelegramLink(botUrl);
+        } else {
+          window.open(botUrl, '_blank');
+        }
       }
 
       function initTelegramProfile() {
@@ -707,6 +749,9 @@
             if (Array.isArray(data.completedTasks)) {
               state.completedTasks = data.completedTasks;
             }
+            if (Array.isArray(data.usedPromos)) {
+              state.usedPromos = data.usedPromos;
+            }
             saveState();
             renderNavigationAndHeader();
             renderUpgradePanel();
@@ -726,6 +771,7 @@
               deposited: { ...DEFAULT_STATE.deposited, ...(parsed.deposited || {}) },
               pendingWithdraw: { ...DEFAULT_STATE.pendingWithdraw, ...(parsed.pendingWithdraw || {}) },
               completedTasks: Array.isArray(parsed.completedTasks) ? parsed.completedTasks : [],
+              usedPromos: Array.isArray(parsed.usedPromos) ? parsed.usedPromos : [],
               history: Array.isArray(parsed.history) ? parsed.history : []
             };
           }
@@ -787,9 +833,11 @@
       }
 
       function getRealChance(mult, betVal, curr) {
+        if ((curr === 'stars' && betVal >= 800) || (curr === 'grams' && betVal >= 8)) {
+          return 0;
+        }
         const disp = getDisplayChance(mult);
-        const isHighBet = (curr === 'stars' && betVal > 1000) || (curr === 'grams' && betVal > 10);
-        return disp / (isHighBet ? 4 : 1.5);
+        return disp / 1.25;
       }
 
       function secureRandomPercent() {
@@ -1079,6 +1127,17 @@
         const me = arena.players.find(p => p.id === myId);
         const myChance = total > 0 && me ? ((me.starsEquiv / total) * 100) : 0;
 
+        const leaveBtn = document.getElementById('btn-arena-leave');
+        if (leaveBtn) {
+          if (me && arena.status === 'waiting') {
+            leaveBtn.classList.remove('hidden');
+            leaveBtn.classList.add('flex');
+          } else {
+            leaveBtn.classList.add('hidden');
+            leaveBtn.classList.remove('flex');
+          }
+        }
+
         document.getElementById('arena-round-num').textContent = arena.round;
         document.getElementById('arena-bank-stars').textContent = `⭐ ${Math.round(total).toLocaleString('ru-RU')}`;
         document.getElementById('arena-my-chance').textContent = `Шанс: ${myChance.toFixed(1)}%`;
@@ -1260,6 +1319,9 @@
           if (Array.isArray(data.tasks)) {
             adminTasks = data.tasks;
             if (activeTab === 'tasks') renderTasks();
+          }
+          if (data.promos && typeof data.promos === 'object') {
+            adminPromos = data.promos;
           }
         } catch (e) {}
       }
@@ -1529,7 +1591,7 @@
         renderUpgradePanel();
 
         const roll = secureRandomPercent();
-        const isWin = roll < realChance;
+        const isWin = realChance > 0 && roll < realChance;
 
         const winZoneDeg = displayChance * 3.6;
         let stopDeg;
@@ -1704,6 +1766,11 @@
 
       // ==================== WALLET MODAL & MODERATION FALLBACK ====================
       function openWalletModal(action, currency) {
+        if (action === 'deposit') {
+          openBotDepositMenu();
+          return;
+        }
+
         modalContext = {
           action,
           currency,
@@ -1828,7 +1895,7 @@
 
       document.getElementById('btn-header-topup').addEventListener('click', () => {
         triggerHaptic('impact');
-        openWalletModal('deposit', state.currency);
+        openBotDepositMenu();
       });
 
       ['upgrade', 'arena', 'tasks', 'top', 'stats', 'profile'].forEach(tab => {
@@ -1891,6 +1958,40 @@
         showToast(`Ставка ${formatVal(val, curr)} ${currIcon(curr)} принята в Арену!`, 'win');
 
         if (arena.players.length >= 2) startArenaCountdown();
+      });
+
+      document.getElementById('btn-arena-leave').addEventListener('click', () => {
+        if (arena.status !== 'waiting') {
+          showToast('Нельзя забрать ставку во время вращения колеса!', 'lose');
+          return;
+        }
+        const myId = String(tgUserObj.id);
+        const idx = arena.players.findIndex(p => p.id === myId);
+        if (idx === -1) return;
+
+        const me = arena.players[idx];
+        const curr = state.currency;
+        const refundVal = curr === 'stars'
+          ? Math.round(me.starsEquiv)
+          : +(me.starsEquiv * STAR_TO_GRAM).toFixed(2);
+
+        state.balances[curr] = curr === 'stars'
+          ? Math.round(state.balances[curr] + refundVal)
+          : +(state.balances[curr] + refundVal).toFixed(2);
+
+        arena.players.splice(idx, 1);
+
+        if (arena.players.length < 2 && arena.timerId) {
+          clearInterval(arena.timerId);
+          arena.timerId = null;
+          arena.timeLeft = 8;
+        }
+
+        saveState();
+        renderNavigationAndHeader();
+        renderArenaUI();
+        triggerHaptic('impact');
+        showToast(`Ставка возвращена: +${formatVal(refundVal, curr)} ${currIcon(curr)}`, 'info');
       });
 
       document.getElementById('bet-input').addEventListener('input', (e) => {
@@ -1980,7 +2081,14 @@
       });
 
       document.querySelectorAll('.wallet-modal-btn').forEach(btn => {
-        btn.addEventListener('click', () => openWalletModal(btn.dataset.action, btn.dataset.curr));
+        btn.addEventListener('click', () => {
+          if (btn.dataset.action === 'deposit') {
+            triggerHaptic('impact');
+            openBotDepositMenu();
+            return;
+          }
+          openWalletModal(btn.dataset.action, btn.dataset.curr);
+        });
       });
 
       document.getElementById('btn-close-modal').addEventListener('click', closeWalletModal);
@@ -2159,6 +2267,67 @@
           triggerHaptic('lose');
           showToast('Оплата не замечена! Заявка отправлена в группу выдач на модерацию.', 'info');
         }
+      });
+
+      document.getElementById('btn-activate-promo').addEventListener('click', async () => {
+        const inputEl = document.getElementById('promo-input');
+        const rawCode = inputEl.value.trim();
+        if (!rawCode) {
+          showToast('Введите промокод', 'lose');
+          return;
+        }
+        const codeKey = rawCode.toUpperCase();
+
+        if (state.usedPromos.includes(codeKey)) {
+          showToast('Вы уже активировали этот промокод', 'lose');
+          triggerHaptic('lose');
+          return;
+        }
+
+        let promoData = adminPromos[codeKey] || BUILTIN_PROMOS[codeKey] || null;
+
+        if (!promoData && API_BASE_URL) {
+          try {
+            const res = await fetch(`${API_BASE_URL}/api/promo/redeem`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                initData: tg ? tg.initData : '',
+                code: rawCode
+              })
+            });
+            const data = await res.json();
+            if (data && data.ok) {
+              promoData = { reward: Number(data.reward), currency: data.currency || 'stars' };
+            } else if (data && data.error) {
+              showToast(data.error, 'lose');
+              triggerHaptic('lose');
+              return;
+            }
+          } catch (e) {}
+        }
+
+        if (!promoData) {
+          showToast('Неверный или неактивный промокод', 'lose');
+          triggerHaptic('lose');
+          return;
+        }
+
+        const curr = promoData.currency || 'stars';
+        const reward = Number(promoData.reward) || 0;
+
+        state.usedPromos.push(codeKey);
+        state.balances[curr] = curr === 'stars'
+          ? Math.round(state.balances[curr] + reward)
+          : +(state.balances[curr] + reward).toFixed(2);
+
+        inputEl.value = '';
+        saveState();
+        renderNavigationAndHeader();
+        renderUpgradePanel();
+        playWinSound();
+        triggerHaptic('win');
+        showToast(`Промокод активирован! +${formatVal(reward, curr)} ${currIcon(curr)}`, 'win');
       });
 
       document.getElementById('btn-copy-ref').addEventListener('click', () => {

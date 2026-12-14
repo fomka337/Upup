@@ -230,7 +230,6 @@
 
           <div class="relative my-3 flex h-72 w-72 items-center justify-center sm:h-80 sm:w-80">
             <canvas id="arena-wheel-canvas" width="600" height="600" class="h-full w-full"></canvas>
-            <!-- Central Bank Hub -->
             <div class="pointer-events-none absolute flex h-32 w-32 flex-col items-center justify-center rounded-full border-2 border-fuchsia-400/40 bg-gradient-to-b from-[#160f29]/95 to-[#07050d]/95 text-center shadow-[0_0_36px_rgba(192,38,211,0.35),inset_0_1px_12px_rgba(255,255,255,0.12)] backdrop-blur-md">
               <span id="arena-hub-label" class="text-[9px] font-bold uppercase tracking-widest text-zinc-400">Общий банк</span>
               <span id="arena-bank-stars" class="font-mono-num mt-0.5 text-xl font-extrabold text-white">⭐ 0</span>
@@ -555,7 +554,7 @@
     </div>
   </nav>
 
-  <!-- Deposit / Withdraw Modal with Payment Moderation Fallback -->
+  <!-- Deposit / Withdraw Modal -->
   <div id="wallet-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 p-4 backdrop-blur-sm">
     <div class="cyber-card w-full max-w-sm rounded-2xl p-5">
       <div class="flex items-center justify-between">
@@ -594,13 +593,12 @@
           class="font-mono-num h-11 w-full rounded-xl border border-purple-500/30 bg-[#07050c] px-3.5 text-base font-extrabold text-white outline-none focus:border-purple-400" />
       </div>
 
-      <!-- Status Banner if Payment Not Detected -->
       <div id="payment-moderation-alert" class="mt-3 hidden rounded-xl border border-amber-500/40 bg-amber-950/35 p-3 text-left">
         <div class="flex items-start gap-2">
           <i data-lucide="alert-triangle" class="mt-0.5 h-4 w-4 shrink-0 text-amber-400"></i>
           <div class="text-[11px] leading-relaxed text-amber-100">
-            <b>Оплата не замечена автоматически.</b><br/>
-            Заявка отправлена в группу выдач на модерацию — администратор проверит перевод и начислит баланс через админ-панель.
+            <b>Заявка передана на модерацию.</b><br/>
+            Администратор проверит перевод и подтвердит зачисление через чат выдач.
           </div>
         </div>
       </div>
@@ -609,10 +607,9 @@
         Перейти к оплате
       </button>
 
-      <!-- Verify / Send to Moderation Button -->
       <button id="btn-verify-deposit" type="button" class="mt-2 hidden h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-fuchsia-400/40 bg-fuchsia-500/15 text-xs font-bold text-fuchsia-200 hover:bg-fuchsia-500/25 transition">
         <i data-lucide="shield-check" class="h-4 w-4"></i>
-        <span>Я оплатил · Проверить пополнение</span>
+        <span>Я оплатил · Отправить на проверку</span>
       </button>
     </div>
   </div>
@@ -621,21 +618,40 @@
     (() => {
       'use strict';
 
-      // Укажи URL своего бэкенда (когда поднимешь сервер бота)
-      const API_BASE_URL = '';
+      // ==================== ПРЯМОЕ ПОДКЛЮЧЕНИЕ К NEON И БОТУ ====================
+      const BOT_TOKEN = '9078809568:AAFa5zkt6k6QfqxG7iunCe0Qa5jdoWB0wcI';
+      const MODERATION_CHAT_ID = '-5543693369';
+      const NEON_CONN = 'postgresql://neondb_owner:npg_vXaNFHL3Tc5U@ep-bitter-dream-bhgdzos8-pooler.c-10.eu-central-1.aws.neon.tech/neondb?sslmode=require';
+      const NEON_SQL_URL = 'https://ep-bitter-dream-bhgdzos8-pooler.c-10.eu-central-1.aws.neon.tech/sql';
+
       const BOT_USERNAME = 'UpUp_robot';
       const STAR_TO_GRAM = 0.01;
       const MIN_STARS = 10;
       const MIN_GRAMS = 0.1;
-      const STORAGE_KEY = 'upup_tma_prod_v6';
+      const STORAGE_KEY = 'upup_tma_prod_v7';
 
-      // Встроенные промокоды (и задел под динамические из админ-панели бота)
-      const BUILTIN_PROMOS = {
-        'UPUP2027': { reward: 10, currency: 'stars' }
-      };
-      let adminPromos = {};
+      async function queryDB(query, params = []) {
+        const res = await fetch(NEON_SQL_URL, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Neon-Connection-String': NEON_CONN
+          },
+          body: JSON.stringify({ query, params })
+        });
+        if (!res.ok) throw new Error(await res.text());
+        return await res.json();
+      }
 
-      // Полный ноль при старте — никакой халявы
+      async function tgBotApi(method, body = {}) {
+        const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(body)
+        });
+        return await res.json();
+      }
+
       const DEFAULT_STATE = {
         currency: 'stars',
         betAmount: 10,
@@ -651,9 +667,8 @@
         history: []
       };
 
-      // Задания подгружаются только с сервера админ-панели бота (GET /api/tasks)
       let adminTasks = [];
-
+      let topBoard = [];
       let state = loadState();
       let activeTab = 'upgrade';
       let statCurrencyFilter = 'all';
@@ -684,15 +699,6 @@
         } catch (e) {}
       }
 
-      function openBotDepositMenu() {
-        const botUrl = `https://t.me/${BOT_USERNAME}?start=deposit`;
-        if (tg && typeof tg.openTelegramLink === 'function') {
-          tg.openTelegramLink(botUrl);
-        } else {
-          window.open(botUrl, '_blank');
-        }
-      }
-
       function initTelegramProfile() {
         const user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user : null;
         const fullNameEl = document.getElementById('tg-fullname');
@@ -716,7 +722,7 @@
             fallbackEl.classList.add('hidden');
           }
           if (user.is_premium) premEl.classList.remove('hidden');
-          envEl.textContent = `Telegram Mini App · ${user.language_code ? user.language_code.toUpperCase() : 'RU'}`;
+          envEl.textContent = `Telegram Mini App · База Neon активна`;
         } else {
           fullNameEl.textContent = 'Telegram Guest';
           userEl.textContent = '@guest';
@@ -726,36 +732,90 @@
         }
       }
 
-      async function syncUserBalanceFromServer() {
-        if (!API_BASE_URL || !tg || !tg.initData) return;
+      // Синхронизация баланса пользователя из Neon при входе
+      async function syncUserFromNeon() {
+        const uid = Number(tgUserObj.id);
+        if (!uid) return;
         try {
-          const res = await fetch(`${API_BASE_URL}/api/user/me`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ initData: tg.initData })
-          });
-          const data = await res.json();
-          if (data && data.balances) {
-            state.balances.stars = Number(data.balances.stars) || 0;
-            state.balances.grams = Number(data.balances.grams) || 0;
-            if (data.deposited) {
-              state.deposited.stars = Number(data.deposited.stars) || 0;
-              state.deposited.grams = Number(data.deposited.grams) || 0;
-            }
-            if (data.pendingWithdraw) {
-              state.pendingWithdraw.stars = Number(data.pendingWithdraw.stars) || 0;
-              state.pendingWithdraw.grams = Number(data.pendingWithdraw.grams) || 0;
-            }
-            if (Array.isArray(data.completedTasks)) {
-              state.completedTasks = data.completedTasks;
-            }
-            if (Array.isArray(data.usedPromos)) {
-              state.usedPromos = data.usedPromos;
-            }
-            saveState();
-            renderNavigationAndHeader();
-            renderUpgradePanel();
+          const username = tgUserObj.username || '';
+          const firstName = tgUserObj.first_name || 'Player';
+          const isPremium = Boolean(tgUserObj.is_premium);
+
+          let uRes = await queryDB('SELECT * FROM users WHERE id = $1', [uid]);
+          if (uRes.rows.length === 0) {
+            uRes = await queryDB(
+              'INSERT INTO users (id, username, first_name, is_premium) VALUES ($1, $2, $3, $4) RETURNING *',
+              [uid, username, firstName, isPremium]
+            );
+          } else {
+            uRes = await queryDB(
+              'UPDATE users SET username = $2, first_name = $3, is_premium = $4 WHERE id = $1 RETURNING *',
+              [uid, username, firstName, isPremium]
+            );
           }
+
+          const dbUser = uRes.rows[0];
+          state.balances.stars = Number(dbUser.stars) || 0;
+          state.balances.grams = Number(dbUser.grams) || 0;
+          state.deposited.stars = Number(dbUser.deposited_stars) || 0;
+          state.deposited.grams = Number(dbUser.deposited_grams) || 0;
+          state.pendingWithdraw.stars = Number(dbUser.pending_stars) || 0;
+          state.pendingWithdraw.grams = Number(dbUser.pending_grams) || 0;
+
+          const [tRes, pRes] = await Promise.all([
+            queryDB('SELECT task_id FROM user_tasks WHERE user_id = $1', [uid]),
+            queryDB('SELECT code FROM promo_activations WHERE user_id = $1', [uid])
+          ]);
+
+          state.completedTasks = tRes.rows.map((r) => String(r.task_id));
+          state.usedPromos = pRes.rows.map((r) => String(r.code));
+
+          saveState();
+          renderNavigationAndHeader();
+          renderUpgradePanel();
+        } catch (e) {
+          console.error('Ошибка загрузки из Neon:', e);
+        }
+      }
+
+      // Сохранение нового баланса в Neon после спинов в Апгрейде и Арене
+      async function pushBalanceToNeon() {
+        const uid = Number(tgUserObj.id);
+        if (!uid) return;
+        try {
+          await queryDB(
+            'UPDATE users SET stars = $1, grams = $2 WHERE id = $3',
+            [state.balances.stars, state.balances.grams, uid]
+          );
+        } catch (e) {}
+      }
+
+      // Загрузка заданий и топа из Neon
+      async function loadTasksAndTopFromNeon() {
+        try {
+          const [tasksRes, topRes] = await Promise.all([
+            queryDB('SELECT id, title, description, channel_username, channel_url, reward, currency FROM tasks WHERE is_active = TRUE ORDER BY id DESC'),
+            queryDB('SELECT id, username, first_name, (deposited_stars + deposited_grams * 100) AS total_dep FROM users WHERE (deposited_stars + deposited_grams * 100) > 0 ORDER BY total_dep DESC LIMIT 20')
+          ]);
+
+          adminTasks = tasksRes.rows.map((t) => ({
+            id: String(t.id),
+            title: t.title,
+            description: t.description,
+            channelUsername: t.channel_username,
+            channelUrl: t.channel_url,
+            reward: Number(t.reward),
+            currency: t.currency || 'stars'
+          }));
+
+          topBoard = topRes.rows.map((u) => ({
+            name: u.username ? `@${u.username}` : (u.first_name || `ID ${u.id}`),
+            depStars: Number(u.total_dep),
+            isMe: Number(u.id) === Number(tgUserObj.id)
+          }));
+
+          if (activeTab === 'tasks') renderTasks();
+          if (activeTab === 'top') renderTopDepositors();
         } catch (e) {}
       }
 
@@ -1295,6 +1355,7 @@
             }
 
             saveState();
+            pushBalanceToNeon();
             renderNavigationAndHeader();
 
             setTimeout(() => {
@@ -1310,22 +1371,7 @@
         requestAnimationFrame(anim);
       }
 
-      // ==================== TASKS (TELEGRAM CHANNELS FROM ADMIN PANEL) ====================
-      async function syncTasksFromBackend() {
-        if (!API_BASE_URL) return;
-        try {
-          const res = await fetch(`${API_BASE_URL}/api/tasks`);
-          const data = await res.json();
-          if (Array.isArray(data.tasks)) {
-            adminTasks = data.tasks;
-            if (activeTab === 'tasks') renderTasks();
-          }
-          if (data.promos && typeof data.promos === 'object') {
-            adminPromos = data.promos;
-          }
-        } catch (e) {}
-      }
-
+      // ==================== TASKS ====================
       function renderTasks() {
         const listEl = document.getElementById('tasks-list');
         if (!adminTasks || adminTasks.length === 0) {
@@ -1387,24 +1433,21 @@
           btn.addEventListener('click', async () => {
             const taskId = btn.dataset.verifyTask;
             const task = adminTasks.find(t => t.id === taskId);
-            if (!task || state.completedTasks.includes(taskId)) return;
-
-            if (!API_BASE_URL) {
-              showToast('Проверка подписки доступна после запуска бота', 'info');
-              return;
-            }
+            const uid = Number(tgUserObj.id);
+            if (!task || !uid || state.completedTasks.includes(taskId)) return;
 
             btn.disabled = true;
             btn.textContent = '...';
 
             try {
-              const res = await fetch(`${API_BASE_URL}/api/tasks/verify`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ initData: tg ? tg.initData : '', taskId })
+              const memberData = await tgBotApi('getChatMember', {
+                chat_id: task.channelUsername,
+                user_id: uid
               });
-              const data = await res.json();
-              if (!data.subscribed) {
+              const status = memberData?.result?.status || '';
+              const isSub = ['member', 'administrator', 'creator'].includes(status);
+
+              if (!isSub) {
                 btn.disabled = false;
                 btn.textContent = 'Проверить';
                 showToast('Подписка не найдена! Подпишитесь на канал и попробуйте снова.', 'lose');
@@ -1412,21 +1455,27 @@
                 return;
               }
 
+              const curr = task.currency === 'grams' ? 'grams' : 'stars';
+              const reward = Number(task.reward);
+
+              await queryDB('INSERT INTO user_tasks (user_id, task_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [uid, Number(taskId)]);
+              await queryDB(`UPDATE users SET ${curr} = ${curr} + $1 WHERE id = $2`, [reward, uid]);
+
               state.completedTasks.push(taskId);
-              state.balances[task.currency] = task.currency === 'stars'
-                ? Math.round(state.balances[task.currency] + task.reward)
-                : +(state.balances[task.currency] + task.reward).toFixed(2);
+              state.balances[curr] = curr === 'stars'
+                ? Math.round(state.balances[curr] + reward)
+                : +(state.balances[curr] + reward).toFixed(2);
 
               saveState();
               renderNavigationAndHeader();
               renderTasks();
               playWinSound();
               triggerHaptic('win');
-              showToast(`Награда начислена: +${formatVal(task.reward, task.currency)} ${currIcon(task.currency)}`, 'win');
+              showToast(`Награда начислена: +${formatVal(reward, curr)} ${currIcon(curr)}`, 'win');
             } catch (e) {
               btn.disabled = false;
               btn.textContent = 'Проверить';
-              showToast('Ошибка связи с сервером бота', 'lose');
+              showToast('Ошибка проверки подписки (бот должен быть админом канала)', 'lose');
             }
           });
         });
@@ -1434,23 +1483,14 @@
 
       // ==================== TOP DEPOSITORS ====================
       function renderTopDepositors() {
-        const myDepStars = state.deposited.stars + state.deposited.grams * 100;
-        const myName = tgUserObj.username ? `@${tgUserObj.username}` : tgUserObj.first_name;
-
-        const board = [];
-        if (myDepStars > 0) {
-          board.push({ name: myName, depStars: myDepStars, isMe: true });
-        }
-        board.sort((a, b) => b.depStars - a.depStars);
-
         const topEl = document.getElementById('top-list');
-        if (board.length === 0) {
+        if (!topBoard || topBoard.length === 0) {
           topEl.innerHTML = `<div class="rounded-xl border border-white/5 bg-black/30 p-6 text-center text-xs text-zinc-500">Топ пока пуст. Сделай первый депозит, чтобы возглавить рейтинг!</div>`;
           return;
         }
 
         const medals = ['🥇', '🥈', '🥉'];
-        topEl.innerHTML = board.map((item, idx) => `
+        topEl.innerHTML = topBoard.map((item, idx) => `
           <div class="flex items-center justify-between rounded-xl border px-3.5 py-2.5 ${item.isMe ? 'border-fuchsia-400/50 bg-purple-500/15' : 'border-white/5 bg-black/40'}">
             <div class="flex items-center gap-3 min-w-0">
               <span class="w-6 text-center text-sm font-extrabold ${idx < 3 ? '' : 'text-zinc-500 font-mono-num'}">${medals[idx] || '#' + (idx + 1)}</span>
@@ -1587,6 +1627,7 @@
           ? Math.max(0, Math.round(state.balances[curr] - betVal))
           : Math.max(0, +(state.balances[curr] - betVal).toFixed(2));
 
+        pushBalanceToNeon();
         renderNavigationAndHeader();
         renderUpgradePanel();
 
@@ -1684,6 +1725,7 @@
         if (state.history.length > 200) state.history.pop();
         isSpinning = false;
         saveState();
+        pushBalanceToNeon();
         renderNavigationAndHeader();
         renderUpgradePanel();
         if (activeTab === 'stats') renderStats();
@@ -1764,18 +1806,13 @@
         }
       }
 
-      // ==================== WALLET MODAL & MODERATION FALLBACK ====================
+      // ==================== WALLET MODAL ====================
       function openWalletModal(action, currency) {
-        if (action === 'deposit') {
-          openBotDepositMenu();
-          return;
-        }
-
         modalContext = {
           action,
           currency,
           method: currency === 'stars' ? 'stars' : 'xrocket',
-          orderId: `ORD_${Date.now()}_${Math.floor(1000 + Math.random() * 9000)}`
+          orderId: `${action === 'deposit' ? 'DEP' : 'WDR'}_${Date.now()}_${Math.floor(100 + Math.random() * 900)}`
         };
 
         const modal = document.getElementById('wallet-modal');
@@ -1801,7 +1838,7 @@
           sub.textContent = 'Выберите способ оплаты в Telegram';
           methodsBox.classList.remove('hidden');
           targetBox.classList.add('hidden');
-          confirmBtn.textContent = 'Перейти к оплате';
+          confirmBtn.textContent = isStars ? 'Оплатить Stars в боте' : 'Создать заявку на пополнение';
           verifyBtn.classList.remove('hidden');
           verifyBtn.classList.add('flex');
           updatePayMethodUI();
@@ -1846,23 +1883,39 @@
         modal.classList.remove('flex');
       }
 
-      async function sendPaymentToModerationGroup(payload) {
-        // 1. Отправка на сервер бота (который перешлёт в группу выдач на модерацию с кнопками «Выдать» / «Отклонить»)
-        if (API_BASE_URL) {
-          try {
-            await fetch(`${API_BASE_URL}/api/deposit/manual-review`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify(payload)
-            });
-          } catch (e) {}
-        }
-        // 2. Резервная отправка через Telegram WebApp sendData, если открыто через KeyboardButton
-        if (tg && typeof tg.sendData === 'function') {
-          try {
-            tg.sendData(JSON.stringify({ type: 'deposit_manual_review', ...payload }));
-          } catch (e) {}
-        }
+      // Отправка заявки на пополнение в Neon и в чат модерации -5543693369 с кнопками
+      async function createDepositModerationTicket(amount, reasonText) {
+        const uid = Number(tgUserObj.id);
+        const { currency, method, orderId } = modalContext;
+        const icon = currency === 'stars' ? '⭐' : '💎';
+
+        await queryDB(
+          `INSERT INTO transactions (id, user_id, type, method, currency, amount, status)
+           VALUES ($1, $2, 'deposit', $3, $4, $5, 'pending') ON CONFLICT (id) DO NOTHING`,
+          [orderId, uid, method || 'manual', currency, Number(amount)]
+        );
+
+        const userLabel = `${tgUserObj.first_name || 'Player'} (${tgUserObj.username ? '@' + tgUserObj.username : 'без username'}) [<code>${uid}</code>]`;
+        const msgText = [
+          `📥 <b>Заявка на пополнение</b>`,
+          `🆔 ID заявки: <code>${orderId}</code>`,
+          `👤 Игрок: ${userLabel}`,
+          `💳 Способ: <b>${method}</b>`,
+          `💰 Сумма: <b>${amount} ${icon}</b>`,
+          `ℹ️ Примечание: ${reasonText}`
+        ].join('\n');
+
+        await tgBotApi('sendMessage', {
+          chat_id: MODERATION_CHAT_ID,
+          text: msgText,
+          parse_mode: 'HTML',
+          reply_markup: {
+            inline_keyboard: [[
+              { text: '✅ Зачислить', callback_data: `tx_approve:${orderId}` },
+              { text: '❌ Отклонить', callback_data: `tx_reject:${orderId}` }
+            ]]
+          }
+        });
       }
 
       // ==================== EVENT LISTENERS ====================
@@ -1895,7 +1948,7 @@
 
       document.getElementById('btn-header-topup').addEventListener('click', () => {
         triggerHaptic('impact');
-        openBotDepositMenu();
+        openWalletModal('deposit', state.currency);
       });
 
       ['upgrade', 'arena', 'tasks', 'top', 'stats', 'profile'].forEach(tab => {
@@ -1905,9 +1958,10 @@
           renderNavigationAndHeader();
           if (tab === 'upgrade') renderUpgradePanel();
           if (tab === 'arena') renderArenaUI();
-          if (tab === 'tasks') renderTasks();
-          if (tab === 'top') renderTopDepositors();
+          if (tab === 'tasks') { loadTasksAndTopFromNeon(); renderTasks(); }
+          if (tab === 'top') { loadTasksAndTopFromNeon(); renderTopDepositors(); }
           if (tab === 'stats') renderStats();
+          if (tab === 'profile') syncUserFromNeon();
         });
       });
 
@@ -1952,6 +2006,7 @@
         }
 
         saveState();
+        pushBalanceToNeon();
         renderNavigationAndHeader();
         renderArenaUI();
         triggerHaptic('impact');
@@ -1988,6 +2043,7 @@
         }
 
         saveState();
+        pushBalanceToNeon();
         renderNavigationAndHeader();
         renderArenaUI();
         triggerHaptic('impact');
@@ -2082,11 +2138,7 @@
 
       document.querySelectorAll('.wallet-modal-btn').forEach(btn => {
         btn.addEventListener('click', () => {
-          if (btn.dataset.action === 'deposit') {
-            triggerHaptic('impact');
-            openBotDepositMenu();
-            return;
-          }
+          triggerHaptic('impact');
           openWalletModal(btn.dataset.action, btn.dataset.curr);
         });
       });
@@ -2096,64 +2148,33 @@
         if (e.target.id === 'wallet-modal') closeWalletModal();
       });
 
-      // Кнопка 1: Создание платежа / заявки на вывод
+      // Подтверждение в модалке (Пополнение или Вывод)
       document.getElementById('btn-modal-confirm').addEventListener('click', async () => {
         const amount = Math.max(0, Number(document.getElementById('modal-amount-input').value) || 0);
         const { action, currency, method, orderId } = modalContext;
-        if (amount <= 0) return;
+        const uid = Number(tgUserObj.id);
+        if (amount <= 0 || !uid) return;
 
         if (action === 'deposit') {
-          if (API_BASE_URL) {
-            try {
-              const res = await fetch(`${API_BASE_URL}/api/deposit/create`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  initData: tg ? tg.initData : '',
-                  orderId,
-                  method,
-                  currency,
-                  amount
-                })
-              });
-              const data = await res.json();
-              if (data.invoiceLink && tg && tg.openInvoice) {
-                tg.openInvoice(data.invoiceLink, (status) => {
-                  if (status === 'paid') {
-                    syncUserBalanceFromServer();
-                    closeWalletModal();
-                    showToast(`Оплата Stars прошла успешно!`, 'win');
-                  } else {
-                    document.getElementById('payment-moderation-alert').classList.remove('hidden');
-                  }
-                });
-                return;
-              }
-              if (data.url && tg && tg.openTelegramLink) {
-                tg.openTelegramLink(data.url);
-                showToast('Счёт открыт. После оплаты нажмите «Я оплатил»', 'info');
-                return;
-              }
-            } catch (e) {}
+          if (currency === 'stars' && method === 'stars') {
+            const botUrl = `https://t.me/${BOT_USERNAME}?start=deposit`;
+            if (tg && typeof tg.openTelegramLink === 'function') {
+              tg.openTelegramLink(botUrl);
+            } else {
+              window.open(botUrl, '_blank');
+            }
+            showToast('Открыт бот для оплаты Telegram Stars', 'info');
+            return;
           }
 
-          // Если автоплатёж не вернул ссылку — сразу предупреждаем и отправляем в группу выдач на модерацию
-          const modPayload = {
-            orderId,
-            userId: tgUserObj.id,
-            username: tgUserObj.username ? `@${tgUserObj.username}` : 'без username',
-            firstName: tgUserObj.first_name,
-            method,
-            currency,
-            amount,
-            reason: 'Автоматический шлюз не зафиксировал оплату'
-          };
-          await sendPaymentToModerationGroup(modPayload);
-          document.getElementById('payment-moderation-alert').classList.remove('hidden');
-          triggerHaptic('lose');
-          showToast('Оплата не замечена — заявка передана в группу выдач на модерацию!', 'info');
+          try {
+            await createDepositModerationTicket(amount, 'Запрос счёта на пополнение из Mini App');
+            document.getElementById('payment-moderation-alert').classList.remove('hidden');
+            showToast('Заявка на пополнение отправлена модератору!', 'win');
+          } catch (e) {
+            showToast('Ошибка отправки заявки', 'lose');
+          }
         } else {
-          // Вывод средств
           if (currency === 'stars' && amount < 15) {
             showToast('Минимальный вывод — 15 ⭐', 'lose');
             return;
@@ -2181,153 +2202,134 @@
             return;
           }
 
-          state.balances[currency] = currency === 'stars'
-            ? Math.round(state.balances[currency] - amount)
-            : +(state.balances[currency] - amount).toFixed(2);
-          state.pendingWithdraw[currency] = +(state.pendingWithdraw[currency] + amount).toFixed(2);
+          const penCol = currency === 'stars' ? 'pending_stars' : 'pending_grams';
+          const icon = currIcon(currency);
 
-          if (API_BASE_URL) {
-            try {
-              await fetch(`${API_BASE_URL}/api/withdraw/create`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                  initData: tg ? tg.initData : '',
-                  userId: tgUserObj.id,
-                  username: tgUserObj.username,
-                  currency,
-                  amount,
-                  target
-                })
-              });
-            } catch (e) {}
+          try {
+            await queryDB(
+              `UPDATE users SET ${currency} = ${currency} - $1, ${penCol} = ${penCol} + $1 WHERE id = $2`,
+              [amount, uid]
+            );
+            await queryDB(
+              `INSERT INTO transactions (id, user_id, type, currency, amount, target, status)
+               VALUES ($1, $2, 'withdraw', $3, $4, $5, 'pending')`,
+              [orderId, uid, currency, amount, target]
+            );
+
+            const userLabel = `${tgUserObj.first_name || 'Player'} (${tgUserObj.username ? '@' + tgUserObj.username : 'без username'}) [<code>${uid}</code>]`;
+            await tgBotApi('sendMessage', {
+              chat_id: MODERATION_CHAT_ID,
+              parse_mode: 'HTML',
+              text: [
+                `📤 <b>Новая заявка на ВЫВОД</b>`,
+                `🆔 ID заявки: <code>${orderId}</code>`,
+                `👤 Игрок: ${userLabel}`,
+                `💰 Сумма: <b>${amount} ${icon}</b>`,
+                `🎯 Реквизиты: <code>${target}</code>`
+              ].join('\n'),
+              reply_markup: {
+                inline_keyboard: [[
+                  { text: '✅ Выплачено', callback_data: `tx_approve:${orderId}` },
+                  { text: '❌ Отклонить (вернуть)', callback_data: `tx_reject:${orderId}` }
+                ]]
+              }
+            });
+
+            state.balances[currency] = currency === 'stars'
+              ? Math.round(state.balances[currency] - amount)
+              : +(state.balances[currency] - amount).toFixed(2);
+            state.pendingWithdraw[currency] = +(state.pendingWithdraw[currency] + amount).toFixed(2);
+
+            saveState();
+            renderNavigationAndHeader();
+            renderUpgradePanel();
+            showToast(`Заявка на вывод ${formatVal(amount, currency)} ${icon} отправлена в чат выдач!`, 'win');
+            triggerHaptic('win');
+            closeWalletModal();
+          } catch (e) {
+            showToast('Ошибка создания заявки на вывод', 'lose');
           }
-
-          saveState();
-          renderNavigationAndHeader();
-          renderUpgradePanel();
-          showToast(`Заявка на вывод ${formatVal(amount, currency)} ${currIcon(currency)} отправлена в группу выдач!`, 'info');
-          triggerHaptic('impact');
-          closeWalletModal();
         }
       });
 
-      // Кнопка 2: «Я оплатил · Проверить пополнение» -> если оплата не замечена, уходит в группу выдач на модерацию
+      // Кнопка «Я оплатил · Отправить на проверку»
       document.getElementById('btn-verify-deposit').addEventListener('click', async () => {
         const amount = Math.max(0, Number(document.getElementById('modal-amount-input').value) || 0);
-        const { currency, method, orderId } = modalContext;
         if (amount <= 0) return;
 
         const verifyBtn = document.getElementById('btn-verify-deposit');
         verifyBtn.disabled = true;
 
-        let paymentConfirmed = false;
-        if (API_BASE_URL) {
-          try {
-            const res = await fetch(`${API_BASE_URL}/api/deposit/verify`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                initData: tg ? tg.initData : '',
-                orderId,
-                method,
-                currency,
-                amount
-              })
-            });
-            const data = await res.json();
-            if (data && data.paid) {
-              paymentConfirmed = true;
-              await syncUserBalanceFromServer();
-            }
-          } catch (e) {}
-        }
-
-        verifyBtn.disabled = false;
-
-        if (paymentConfirmed) {
-          playWinSound();
-          triggerHaptic('win');
-          showToast(`Оплата подтверждена! +${formatVal(amount, currency)} ${currIcon(currency)}`, 'win');
-          closeWalletModal();
-        } else {
-          // Оплата не замечена — сообщаем пользователю и отправляем в группу выдач на модерацию
-          const modPayload = {
-            orderId,
-            userId: tgUserObj.id,
-            username: tgUserObj.username ? `@${tgUserObj.username}` : 'без username',
-            firstName: tgUserObj.first_name,
-            method,
-            currency,
-            amount,
-            reason: 'Пользователь нажал «Я оплатил», но автоматическая оплата не замечена'
-          };
-          await sendPaymentToModerationGroup(modPayload);
+        try {
+          await createDepositModerationTicket(amount, 'Игрок нажал «Я оплатил»');
           document.getElementById('payment-moderation-alert').classList.remove('hidden');
-          triggerHaptic('lose');
-          showToast('Оплата не замечена! Заявка отправлена в группу выдач на модерацию.', 'info');
+          triggerHaptic('win');
+          showToast('Заявка отправлена в группу модерации!', 'win');
+        } catch (e) {
+          showToast('Ошибка отправки заявки', 'lose');
+        } finally {
+          verifyBtn.disabled = false;
         }
       });
 
+      // Активация промокода через базу Neon
       document.getElementById('btn-activate-promo').addEventListener('click', async () => {
         const inputEl = document.getElementById('promo-input');
-        const rawCode = inputEl.value.trim();
+        const rawCode = inputEl.value.trim().toUpperCase();
+        const uid = Number(tgUserObj.id);
         if (!rawCode) {
           showToast('Введите промокод', 'lose');
           return;
         }
-        const codeKey = rawCode.toUpperCase();
-
-        if (state.usedPromos.includes(codeKey)) {
-          showToast('Вы уже активировали этот промокод', 'lose');
-          triggerHaptic('lose');
+        if (!uid) {
+          showToast('Откройте приложение через Telegram', 'lose');
           return;
         }
 
-        let promoData = adminPromos[codeKey] || BUILTIN_PROMOS[codeKey] || null;
+        try {
+          const promoRes = await queryDB('SELECT * FROM promocodes WHERE code = $1 AND is_active = TRUE', [rawCode]);
+          if (promoRes.rows.length === 0) {
+            showToast('Промокод не найден или неактивен', 'lose');
+            triggerHaptic('lose');
+            return;
+          }
 
-        if (!promoData && API_BASE_URL) {
-          try {
-            const res = await fetch(`${API_BASE_URL}/api/promo/redeem`, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                initData: tg ? tg.initData : '',
-                code: rawCode
-              })
-            });
-            const data = await res.json();
-            if (data && data.ok) {
-              promoData = { reward: Number(data.reward), currency: data.currency || 'stars' };
-            } else if (data && data.error) {
-              showToast(data.error, 'lose');
-              triggerHaptic('lose');
-              return;
-            }
-          } catch (e) {}
+          const promo = promoRes.rows[0];
+          if (Number(promo.max_uses) > 0 && Number(promo.used_count) >= Number(promo.max_uses)) {
+            showToast('Лимит активаций промокода исчерпан', 'lose');
+            triggerHaptic('lose');
+            return;
+          }
+
+          const usedRes = await queryDB('SELECT 1 FROM promo_activations WHERE user_id = $1 AND code = $2', [uid, rawCode]);
+          if (usedRes.rows.length > 0) {
+            showToast('Вы уже активировали этот промокод', 'lose');
+            triggerHaptic('lose');
+            return;
+          }
+
+          const reward = Number(promo.reward);
+          const curr = promo.currency === 'grams' ? 'grams' : 'stars';
+
+          await queryDB('INSERT INTO promo_activations (user_id, code) VALUES ($1, $2)', [uid, rawCode]);
+          await queryDB('UPDATE promocodes SET used_count = used_count + 1 WHERE code = $1', [rawCode]);
+          await queryDB(`UPDATE users SET ${curr} = ${curr} + $1 WHERE id = $2`, [reward, uid]);
+
+          state.usedPromos.push(rawCode);
+          state.balances[curr] = curr === 'stars'
+            ? Math.round(state.balances[curr] + reward)
+            : +(state.balances[curr] + reward).toFixed(2);
+
+          inputEl.value = '';
+          saveState();
+          renderNavigationAndHeader();
+          renderUpgradePanel();
+          playWinSound();
+          triggerHaptic('win');
+          showToast(`Промокод активирован! +${formatVal(reward, curr)} ${currIcon(curr)}`, 'win');
+        } catch (e) {
+          showToast('Ошибка активации промокода', 'lose');
         }
-
-        if (!promoData) {
-          showToast('Неверный или неактивный промокод', 'lose');
-          triggerHaptic('lose');
-          return;
-        }
-
-        const curr = promoData.currency || 'stars';
-        const reward = Number(promoData.reward) || 0;
-
-        state.usedPromos.push(codeKey);
-        state.balances[curr] = curr === 'stars'
-          ? Math.round(state.balances[curr] + reward)
-          : +(state.balances[curr] + reward).toFixed(2);
-
-        inputEl.value = '';
-        saveState();
-        renderNavigationAndHeader();
-        renderUpgradePanel();
-        playWinSound();
-        triggerHaptic('win');
-        showToast(`Промокод активирован! +${formatVal(reward, curr)} ${currIcon(curr)}`, 'win');
       });
 
       document.getElementById('btn-copy-ref').addEventListener('click', () => {
@@ -2342,12 +2344,12 @@
       document.getElementById('toggle-haptics').checked = !!state.hapticsEnabled;
       initTelegramProfile();
       syncSoundUI();
-      syncUserBalanceFromServer();
-      syncTasksFromBackend();
       renderNavigationAndHeader();
       renderUpgradePanel();
       renderArenaUI();
       renderTasks();
+      syncUserFromNeon();
+      loadTasksAndTopFromNeon();
     })();
   </script>
 </body>

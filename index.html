@@ -1,0 +1,2185 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>UpUp — Telegram Mini App</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@600;700;800&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-void: #050408;
+      --border-purple: rgba(168, 85, 247, 0.2);
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Space Grotesk', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-void);
+      background-image:
+        radial-gradient(circle at 50% 0%, rgba(139, 92, 246, 0.2) 0%, transparent 55%),
+        radial-gradient(circle at 100% 80%, rgba(236, 72, 153, 0.1) 0%, transparent 45%);
+      color: #f8fafc;
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .font-mono-num { font-family: 'JetBrains Mono', monospace; }
+    .cyber-card {
+      background: linear-gradient(180deg, rgba(24, 16, 40, 0.94) 0%, rgba(10, 7, 17, 0.97) 100%);
+      border: 1px solid var(--border-purple);
+      box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.85), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    }
+    .upup-btn {
+      background: linear-gradient(135deg, #7e22ce 0%, #c026d3 50%, #ec4899 100%);
+      color: #ffffff;
+      font-weight: 700;
+      box-shadow: 0 8px 25px -5px rgba(192, 38, 211, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.25);
+      transition: transform 0.15s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+    }
+    .upup-btn:hover:not(:disabled) {
+      box-shadow: 0 12px 30px -4px rgba(236, 72, 153, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      transform: translateY(-1px);
+    }
+    .upup-btn:active:not(:disabled) { transform: scale(0.98); }
+    .upup-btn:disabled { opacity: 0.4; cursor: not-allowed; box-shadow: none; }
+    .wheel-container { transition: filter 0.3s ease; }
+    .wheel-win-glow { filter: drop-shadow(0 0 32px rgba(34, 197, 94, 0.6)); }
+    .wheel-lose-glow { filter: drop-shadow(0 0 26px rgba(244, 63, 94, 0.5)); }
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none;
+      background: rgba(255, 255, 255, 0.08); height: 6px; border-radius: 999px;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none;
+      width: 18px; height: 18px; border-radius: 50%;
+      background: #ec4899; border: 2px solid #ffffff;
+      box-shadow: 0 0 12px rgba(236, 72, 153, 0.95); cursor: pointer;
+    }
+    ::-webkit-scrollbar { width: 4px; height: 4px; }
+    ::-webkit-scrollbar-track { background: #07050c; }
+    ::-webkit-scrollbar-thumb { background: #2e1d47; border-radius: 999px; }
+  </style>
+</head>
+<body class="antialiased pb-28 selection:bg-purple-500 selection:text-white">
+
+  <!-- Top Header -->
+  <header class="sticky top-0 z-40 border-b border-purple-500/15 bg-[#06040a]/90 backdrop-blur-xl">
+    <div class="mx-auto flex max-w-5xl items-center justify-between gap-1.5 px-3 py-2.5">
+      <div class="flex min-w-0 shrink-0 items-center gap-2">
+        <div class="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-purple-500 via-fuchsia-500 to-pink-500 text-sm font-extrabold text-white shadow-lg shadow-fuchsia-500/35">
+          ▲
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-1">
+            <span class="text-sm font-extrabold tracking-tight text-white sm:text-base">UpUp</span>
+            <span class="hidden rounded-md border border-purple-400/30 bg-purple-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-purple-300 sm:inline">TMA</span>
+          </div>
+          <p class="hidden text-[10px] text-zinc-400 sm:block">Апгрейд и Арена</p>
+        </div>
+      </div>
+
+      <div class="flex min-w-0 items-center gap-1.5">
+        <div class="grid grid-cols-2 rounded-xl border border-purple-500/20 bg-[#100c1a] p-0.5">
+          <button id="btn-curr-stars" type="button" class="flex h-8 items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-bold whitespace-nowrap transition sm:px-2.5 sm:text-xs">
+            <span>⭐</span>
+            <span id="bal-stars" class="font-mono-num">0</span>
+          </button>
+          <button id="btn-curr-grams" type="button" class="flex h-8 items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-bold whitespace-nowrap transition sm:px-2.5 sm:text-xs">
+            <span>💎</span>
+            <span id="bal-grams" class="font-mono-num">0.00</span>
+          </button>
+        </div>
+
+        <button id="btn-header-topup" type="button" title="Пополнить баланс" class="upup-btn flex h-9 shrink-0 items-center justify-center gap-1 rounded-xl px-2.5 text-xs whitespace-nowrap">
+          <i data-lucide="plus" class="h-4 w-4"></i>
+          <span class="hidden md:inline">Пополнить</span>
+        </button>
+
+        <button id="btn-sound" type="button" title="Звук" class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-purple-500/20 bg-[#100c1a] text-zinc-300 hover:text-white transition">
+          <i id="icon-sound" data-lucide="volume-2" class="h-4 w-4"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <div id="toast-container" class="pointer-events-none fixed top-16 left-1/2 z-50 flex w-full max-w-sm -translate-x-1/2 flex-col gap-2 px-4"></div>
+
+  <main class="mx-auto max-w-5xl px-3.5 pt-4">
+
+    <!-- ==================== TAB 1: UPGRADE ==================== -->
+    <section id="view-upgrade" class="space-y-4">
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+
+        <!-- Wheel -->
+        <div class="cyber-card order-1 flex flex-col items-center justify-between rounded-2xl p-4 lg:order-2 lg:col-span-5">
+          <div class="flex w-full items-center justify-between gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-purple-300/80">Колесо апгрейда</span>
+            <label class="flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-purple-500/20 bg-purple-950/30 px-2.5 text-zinc-300 select-none">
+              <input id="toggle-turbo" type="checkbox" class="h-3.5 w-3.5 accent-purple-500" />
+              <span class="text-[11px] font-semibold">Турбо ⚡</span>
+            </label>
+          </div>
+
+          <div id="wheel-wrapper" class="wheel-container relative my-3 flex h-64 w-64 items-center justify-center">
+            <canvas id="wheel-canvas" width="520" height="520" class="h-full w-full"></canvas>
+            <div class="pointer-events-none absolute flex h-32 w-32 flex-col items-center justify-center rounded-full border border-fuchsia-400/30 bg-gradient-to-b from-[#130d22]/95 to-[#07050c]/95 text-center shadow-[0_0_32px_rgba(168,85,247,0.25),inset_0_1px_12px_rgba(236,72,153,0.18)] backdrop-blur-md">
+              <span id="wheel-status-label" class="text-[10px] font-bold uppercase tracking-widest text-zinc-400">Шанс</span>
+              <span id="wheel-chance" class="font-mono-num mt-0.5 text-2xl font-extrabold tracking-tight text-white">47.50%</span>
+              <span id="wheel-mult-badge" class="font-mono-num mt-1 rounded-full border border-fuchsia-400/35 bg-gradient-to-r from-purple-500/25 to-pink-500/25 px-2.5 py-0.5 text-[11px] font-bold text-fuchsia-200">×2.00</span>
+            </div>
+          </div>
+
+          <button id="btn-upgrade" type="button" class="upup-btn flex h-12 w-full items-center justify-center gap-2 rounded-xl text-sm uppercase tracking-wider">
+            <i data-lucide="zap" class="h-4 w-4"></i>
+            <span>Апгрейднуть</span>
+          </button>
+        </div>
+
+        <!-- Bet Controls -->
+        <div class="cyber-card order-2 flex flex-col justify-between rounded-2xl p-4 lg:order-1 lg:col-span-3">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-purple-300/80">Ваша ставка</span>
+              <span id="avail-balance" class="font-mono-num text-xs font-bold text-zinc-300">⭐ 0</span>
+            </div>
+
+            <div class="relative">
+              <input id="bet-input" type="number" min="10" step="1" value="10"
+                class="font-mono-num h-12 w-full rounded-xl border border-purple-500/25 bg-[#08060d] pl-3.5 pr-24 text-lg font-extrabold text-white outline-none focus:border-purple-400 transition" />
+              <span id="bet-curr-label" class="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg border border-purple-500/20 bg-purple-500/10 px-2 py-1 text-[11px] font-bold text-purple-300 whitespace-nowrap">⭐ STARS</span>
+            </div>
+
+            <div class="grid grid-cols-4 gap-2">
+              <button type="button" data-pct="0.1" class="pct-btn flex h-9 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-xs font-bold text-zinc-300 hover:border-purple-400/40 hover:text-white transition">10%</button>
+              <button type="button" data-pct="0.25" class="pct-btn flex h-9 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-xs font-bold text-zinc-300 hover:border-purple-400/40 hover:text-white transition">25%</button>
+              <button type="button" data-pct="0.5" class="pct-btn flex h-9 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-xs font-bold text-zinc-300 hover:border-purple-400/40 hover:text-white transition">50%</button>
+              <button type="button" data-pct="1" class="pct-btn flex h-9 items-center justify-center rounded-lg border border-purple-500/30 bg-purple-500/15 text-xs font-bold text-purple-300 hover:bg-purple-500/25 transition">MAX</button>
+            </div>
+          </div>
+
+          <div class="mt-4 flex items-center justify-between rounded-xl border border-white/5 bg-black/40 px-3 py-2.5 text-xs">
+            <span id="min-bet-label" class="text-zinc-400">Мин: 10 ⭐</span>
+            <span id="bet-equiv" class="font-mono-num font-semibold text-zinc-200">≈ 0.10 💎</span>
+          </div>
+        </div>
+
+        <!-- Multiplier Controls -->
+        <div class="cyber-card order-3 flex flex-col justify-between rounded-2xl p-4 lg:col-span-4">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-purple-300/80">Множитель</span>
+              <span id="slider-mult-val" class="font-mono-num text-sm font-extrabold text-fuchsia-400">×2.00</span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" data-mult="1.5" class="mult-btn flex h-10 items-center justify-center rounded-xl border border-white/10 bg-[#08060d] text-xs font-extrabold text-zinc-300 transition">×1.5</button>
+              <button type="button" data-mult="2" class="mult-btn flex h-10 items-center justify-center rounded-xl border border-purple-500 bg-purple-500/20 text-xs font-extrabold text-white transition">×2</button>
+              <button type="button" data-mult="3" class="mult-btn flex h-10 items-center justify-center rounded-xl border border-white/10 bg-[#08060d] text-xs font-extrabold text-zinc-300 transition">×3</button>
+              <button type="button" data-mult="5" class="mult-btn flex h-10 items-center justify-center rounded-xl border border-white/10 bg-[#08060d] text-xs font-extrabold text-zinc-300 transition">×5</button>
+              <button type="button" data-mult="10" class="mult-btn flex h-10 items-center justify-center rounded-xl border border-white/10 bg-[#08060d] text-xs font-extrabold text-zinc-300 transition">×10</button>
+              <button type="button" data-mult="20" class="mult-btn flex h-10 items-center justify-center rounded-xl border border-white/10 bg-[#08060d] text-xs font-extrabold text-zinc-300 transition">×20</button>
+            </div>
+
+            <div class="rounded-xl border border-white/5 bg-black/40 p-3">
+              <div class="mb-2 flex items-center justify-between text-[11px] text-zinc-400">
+                <span>×1.20</span>
+                <span>Точная настройка</span>
+                <span>×25.00</span>
+              </div>
+              <input id="mult-slider" type="range" min="1.2" max="25" step="0.1" value="2" class="w-full" />
+            </div>
+          </div>
+
+          <div class="mt-4 flex items-center justify-between rounded-xl border border-purple-500/20 bg-gradient-to-r from-purple-950/35 to-fuchsia-950/35 px-3.5 py-2.5">
+            <span class="text-xs text-zinc-300">Возможный выигрыш:</span>
+            <span id="potential-win" class="font-mono-num text-sm font-extrabold text-fuchsia-300">⭐ 20</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Recent Live Strip -->
+      <div class="cyber-card rounded-2xl p-3.5">
+        <div class="mb-2.5 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="h-2 w-2 rounded-full bg-fuchsia-400 animate-pulse"></span>
+            <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-300">Лента спинов</h2>
+          </div>
+          <button id="btn-goto-stats" type="button" class="text-xs font-bold text-purple-400 hover:text-purple-300">История →</button>
+        </div>
+        <div id="recent-strip" class="flex gap-2 overflow-x-auto pb-1"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: ARENA (NEON CHANCE WHEEL) ==================== -->
+    <section id="view-arena" class="hidden space-y-4">
+      <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+        <!-- Arena Wheel Card -->
+        <div class="cyber-card flex flex-col items-center justify-between rounded-2xl p-4 lg:col-span-6">
+          <div class="flex w-full items-center justify-between gap-2">
+            <div class="flex items-center gap-2">
+              <span class="h-2.5 w-2.5 rounded-full bg-fuchsia-400 animate-pulse"></span>
+              <span class="text-xs font-bold uppercase tracking-wider text-purple-300">Арена · Раунд #<span id="arena-round-num">1</span></span>
+            </div>
+            <span id="arena-timer-badge" class="font-mono-num rounded-lg border border-fuchsia-400/30 bg-fuchsia-500/15 px-2.5 py-1 text-xs font-extrabold text-fuchsia-200">Ждём 2 игроков</span>
+          </div>
+
+          <div class="relative my-3 flex h-72 w-72 items-center justify-center sm:h-80 sm:w-80">
+            <canvas id="arena-wheel-canvas" width="600" height="600" class="h-full w-full"></canvas>
+            <!-- Central Bank Hub -->
+            <div class="pointer-events-none absolute flex h-32 w-32 flex-col items-center justify-center rounded-full border-2 border-fuchsia-400/40 bg-gradient-to-b from-[#160f29]/95 to-[#07050d]/95 text-center shadow-[0_0_36px_rgba(192,38,211,0.35),inset_0_1px_12px_rgba(255,255,255,0.12)] backdrop-blur-md">
+              <span id="arena-hub-label" class="text-[9px] font-bold uppercase tracking-widest text-zinc-400">Общий банк</span>
+              <span id="arena-bank-stars" class="font-mono-num mt-0.5 text-xl font-extrabold text-white">⭐ 0</span>
+              <span id="arena-my-chance" class="font-mono-num mt-1 rounded-full border border-purple-400/30 bg-purple-500/20 px-2 py-0.5 text-[10px] font-bold text-fuchsia-200">Шанс: 0%</span>
+            </div>
+          </div>
+
+          <div class="w-full text-center text-[11px] text-zinc-400">
+            Победитель забирает <b class="text-fuchsia-300">90% банка</b> (10% комиссия платформы)
+          </div>
+        </div>
+
+        <!-- Arena Controls & Participants -->
+        <div class="cyber-card flex flex-col justify-between rounded-2xl p-4 lg:col-span-6">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-purple-300/80">Сделать ставку</span>
+              <span class="text-xs font-bold text-zinc-400">Мин: 10 ⭐ / 0.1 💎</span>
+            </div>
+
+            <div class="flex gap-2">
+              <input id="arena-bet-input" type="number" min="10" step="1" value="10"
+                class="font-mono-num h-11 min-w-0 flex-1 rounded-xl border border-purple-500/25 bg-[#08060d] px-3.5 text-base font-extrabold text-white outline-none focus:border-purple-400" />
+              <button id="btn-arena-join" type="button" class="upup-btn flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-5 text-xs uppercase tracking-wider">
+                <i data-lucide="swords" class="h-4 w-4"></i>
+                <span>Влететь</span>
+              </button>
+            </div>
+
+            <div id="arena-quick-row" class="grid grid-cols-4 gap-2"></div>
+
+            <div class="pt-1">
+              <div class="mb-2 flex items-center justify-between text-xs">
+                <span class="font-bold text-zinc-300">Участники раунда</span>
+                <span id="arena-players-count" class="font-mono-num text-zinc-400">0 игроков</span>
+              </div>
+              <div id="arena-players-list" class="max-h-52 space-y-2 overflow-y-auto pr-1"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: TASKS (TELEGRAM CHANNELS) ==================== -->
+    <section id="view-tasks" class="hidden space-y-4">
+      <div class="cyber-card rounded-2xl p-4">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <h2 class="text-base font-extrabold text-white">Задания за подписку</h2>
+            <p class="text-xs text-zinc-400">Подписывайся на Telegram-каналы и забирай награду после проверки ботом</p>
+          </div>
+          <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-fuchsia-500/15 text-xl">🎁</div>
+        </div>
+
+        <div id="tasks-list" class="mt-4 space-y-2.5"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: TOP DEPOSITORS ==================== -->
+    <section id="view-top" class="hidden space-y-4">
+      <div class="cyber-card rounded-2xl p-4">
+        <div class="flex items-center justify-between">
+          <div>
+            <h2 class="text-base font-extrabold text-white">Топ игроков по депозитам</h2>
+            <p class="text-xs text-zinc-400">Реальный рейтинг игроков по сумме пополнений</p>
+          </div>
+          <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-xl">🏆</div>
+        </div>
+
+        <div id="top-list" class="mt-4 space-y-2"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 5: STATISTICS ==================== -->
+    <section id="view-stats" class="hidden space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="grid grid-cols-3 gap-1 rounded-xl border border-purple-500/20 bg-[#100c1a] p-1">
+          <button type="button" data-stat-filter="all" class="stat-filter-btn h-8 rounded-lg px-3 text-xs font-bold whitespace-nowrap transition">Все</button>
+          <button type="button" data-stat-filter="stars" class="stat-filter-btn h-8 rounded-lg px-3 text-xs font-bold whitespace-nowrap transition">⭐ Звёзды</button>
+          <button type="button" data-stat-filter="grams" class="stat-filter-btn h-8 rounded-lg px-3 text-xs font-bold whitespace-nowrap transition">💎 Граммы</button>
+        </div>
+
+        <button id="btn-reset-stats" type="button" class="flex h-10 items-center gap-1.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 text-xs font-bold text-rose-400 hover:bg-rose-500/20 transition">
+          <i data-lucide="trash-2" class="h-3.5 w-3.5"></i>
+          <span>Очистить</span>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div class="cyber-card rounded-2xl p-3.5">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Всего игр</div>
+          <div id="stat-total" class="font-mono-num mt-1 text-2xl font-extrabold text-white">0</div>
+          <div id="stat-wl" class="mt-1 text-[11px] text-zinc-400">0 побед / 0 мимо</div>
+        </div>
+        <div class="cyber-card rounded-2xl p-3.5">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Винрейт</div>
+          <div id="stat-winrate" class="font-mono-num mt-1 text-2xl font-extrabold text-purple-400">0.0%</div>
+          <div id="stat-best" class="mt-1 text-[11px] text-zinc-400">Макс. икс: —</div>
+        </div>
+        <div class="cyber-card rounded-2xl p-3.5">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Оборот ставок</div>
+          <div id="stat-wagered" class="font-mono-num mt-1 text-sm font-extrabold text-white">⭐ 0</div>
+          <div id="stat-won" class="mt-1 text-[11px] text-zinc-400">Выплачено: 0</div>
+        </div>
+        <div class="cyber-card rounded-2xl p-3.5">
+          <div class="text-[11px] font-bold uppercase tracking-wider text-zinc-400">Чистый профит</div>
+          <div id="stat-profit" class="font-mono-num mt-1 text-sm font-extrabold text-white">0</div>
+          <div class="mt-1 text-[11px] text-zinc-400">За всё время</div>
+        </div>
+      </div>
+
+      <div class="cyber-card rounded-2xl p-4">
+        <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-zinc-300">История игр</h3>
+          <div class="grid grid-cols-3 gap-1 rounded-lg bg-black/40 p-1 text-xs">
+            <button type="button" data-res-filter="all" class="res-filter-btn h-7 rounded-md px-2.5 font-bold transition">Все</button>
+            <button type="button" data-res-filter="win" class="res-filter-btn h-7 rounded-md px-2.5 font-bold transition">Победы</button>
+            <button type="button" data-res-filter="lose" class="res-filter-btn h-7 rounded-md px-2.5 font-bold transition">Мимо</button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto">
+          <table class="w-full text-left text-xs">
+            <thead>
+              <tr class="border-b border-purple-500/15 text-[11px] uppercase tracking-wider text-zinc-400">
+                <th class="py-2.5 pr-3">Время</th>
+                <th class="py-2.5 pr-3">Режим</th>
+                <th class="py-2.5 pr-3">Ставка</th>
+                <th class="py-2.5 pr-3">Исход</th>
+                <th class="py-2.5 text-right">Профит</th>
+              </tr>
+            </thead>
+            <tbody id="history-tbody" class="divide-y divide-white/5"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 6: TELEGRAM PROFILE ==================== -->
+    <section id="view-profile" class="hidden space-y-4">
+      <div class="cyber-card rounded-2xl p-5">
+        <div class="flex flex-col items-center gap-4 sm:flex-row sm:items-center sm:justify-between">
+          <div class="flex items-center gap-3.5">
+            <div class="relative shrink-0">
+              <img id="tg-avatar-img" src="" alt="Avatar" class="hidden h-16 w-16 rounded-2xl border-2 border-purple-500/50 object-cover shadow-lg shadow-purple-500/20" />
+              <div id="tg-avatar-fallback" class="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-purple-600 to-pink-600 text-2xl font-extrabold text-white shadow-lg shadow-purple-500/30">
+                U
+              </div>
+              <span id="tg-premium-badge" class="hidden absolute -bottom-1.5 -right-1.5 rounded-full border border-[#0b0812] bg-gradient-to-r from-purple-500 to-fuchsia-500 px-1.5 py-0.5 text-[9px] font-extrabold text-white">PRO</span>
+            </div>
+            <div class="min-w-0">
+              <h2 id="tg-fullname" class="truncate text-lg font-extrabold text-white">Telegram Player</h2>
+              <div class="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-zinc-400">
+                <span id="tg-username" class="font-semibold text-purple-300">@player</span>
+                <span>•</span>
+                <span id="tg-id" class="font-mono-num">ID: 000000000</span>
+              </div>
+              <div class="mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-bold text-emerald-300">
+                <span class="h-1.5 w-1.5 rounded-full bg-emerald-400"></span>
+                <span id="tg-env-status">Telegram WebApp подключён</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="w-full rounded-xl border border-purple-500/25 bg-purple-950/25 p-3 sm:w-auto sm:min-w-[230px]">
+            <div class="flex items-center justify-between text-[11px]">
+              <span class="font-bold text-purple-200">Реферальная программа</span>
+              <span class="rounded bg-fuchsia-500/20 px-1.5 py-0.5 font-mono-num font-bold text-fuchsia-300">+1 ⭐</span>
+            </div>
+            <p class="mt-1 text-[10px] text-zinc-400">За каждого друга с Telegram Premium или NFT</p>
+            <button id="btn-copy-ref" type="button" class="upup-btn mt-2 flex h-8 w-full items-center justify-center gap-1.5 rounded-lg text-[11px]">
+              <i data-lucide="copy" class="h-3.5 w-3.5"></i>
+              <span>Скопировать ссылку</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- First Withdraw Unlock Banner -->
+      <div id="withdraw-unlock-banner" class="cyber-card flex items-center justify-between gap-3 rounded-2xl border-amber-500/30 bg-amber-950/15 p-3.5">
+        <div class="flex items-center gap-2.5">
+          <div class="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-500/20 text-amber-300">
+            <i data-lucide="lock" class="h-4 w-4"></i>
+          </div>
+          <div>
+            <div class="text-xs font-bold text-amber-200">Активация первого вывода</div>
+            <div class="text-[11px] text-zinc-400">Пополните счёт минимум на <b>15 ⭐</b> или <b>0.15 💎</b>, чтобы открыть вывод средств (минимум 15 ⭐)</div>
+          </div>
+        </div>
+        <span id="withdraw-unlock-status" class="shrink-0 rounded-lg bg-amber-500/20 px-2.5 py-1 font-mono-num text-[11px] font-bold text-amber-300">0 / 15 ⭐</span>
+      </div>
+
+      <!-- Wallets & Pending Withdrawals -->
+      <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+        <div class="cyber-card rounded-2xl p-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-xl">⭐</div>
+              <div>
+                <div class="text-xs font-bold text-zinc-400">Telegram Stars</div>
+                <div id="prof-bal-stars" class="font-mono-num text-xl font-extrabold text-white">0</div>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="text-[10px] text-zinc-400">В ожидании вывода</div>
+              <div id="pending-stars" class="font-mono-num text-xs font-bold text-amber-300">0 ⭐</div>
+            </div>
+          </div>
+          <div class="mt-4 grid grid-cols-2 gap-2">
+            <button type="button" data-action="deposit" data-curr="stars" class="wallet-modal-btn upup-btn flex h-10 items-center justify-center gap-1.5 rounded-xl text-xs">
+              <i data-lucide="plus-circle" class="h-3.5 w-3.5"></i>
+              <span>Пополнить</span>
+            </button>
+            <button type="button" data-action="withdraw" data-curr="stars" class="wallet-modal-btn flex h-10 items-center justify-center gap-1.5 rounded-xl border border-purple-500/25 bg-white/[0.04] text-xs font-bold text-zinc-200 hover:bg-white/10 transition">
+              <i data-lucide="arrow-up-right" class="h-3.5 w-3.5"></i>
+              <span>Вывести</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="cyber-card rounded-2xl p-4">
+          <div class="flex items-center justify-between">
+            <div class="flex items-center gap-2.5">
+              <div class="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-500/20 text-xl">💎</div>
+              <div>
+                <div class="text-xs font-bold text-zinc-400">Grams / TON</div>
+                <div id="prof-bal-grams" class="font-mono-num text-xl font-extrabold text-white">0.00</div>
+              </div>
+            </div>
+            <div class="text-right">
+              <div class="text-[10px] text-zinc-400">В ожидании вывода</div>
+              <div id="pending-grams" class="font-mono-num text-xs font-bold text-purple-300">0.00 💎</div>
+            </div>
+          </div>
+          <div class="mt-4 grid grid-cols-2 gap-2">
+            <button type="button" data-action="deposit" data-curr="grams" class="wallet-modal-btn upup-btn flex h-10 items-center justify-center gap-1.5 rounded-xl text-xs">
+              <i data-lucide="plus-circle" class="h-3.5 w-3.5"></i>
+              <span>Пополнить</span>
+            </button>
+            <button type="button" data-action="withdraw" data-curr="grams" class="wallet-modal-btn flex h-10 items-center justify-center gap-1.5 rounded-xl border border-purple-500/25 bg-white/[0.04] text-xs font-bold text-zinc-200 hover:bg-white/10 transition">
+              <i data-lucide="arrow-up-right" class="h-3.5 w-3.5"></i>
+              <span>Вывести</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Profile Settings -->
+      <div class="cyber-card divide-y divide-white/5 rounded-2xl">
+        <div class="flex items-center justify-between p-4">
+          <div>
+            <div class="text-xs font-bold text-white">Виброотклик Telegram (Haptics)</div>
+            <div class="text-[11px] text-zinc-400">Тактильная отдача при вращении и победе</div>
+          </div>
+          <input id="toggle-haptics" type="checkbox" checked class="h-4 w-4 accent-purple-500" />
+        </div>
+        <div class="flex items-center justify-between p-4">
+          <div>
+            <div class="text-xs font-bold text-white">Звуковые эффекты</div>
+            <div class="text-[11px] text-zinc-400">Синтезированные сигналы спина и выигрыша</div>
+          </div>
+          <input id="toggle-sound-prof" type="checkbox" checked class="h-4 w-4 accent-purple-500" />
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Bottom Telegram Navigation Bar (6 Tabs) -->
+  <nav class="fixed bottom-0 left-0 right-0 z-40 border-t border-purple-500/20 bg-[#08060e]/95 px-1.5 py-2 backdrop-blur-xl">
+    <div class="mx-auto grid max-w-xl grid-cols-6 gap-1">
+      <button id="nav-upgrade" type="button" class="flex h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold transition">
+        <i data-lucide="zap" class="h-4 w-4"></i>
+        <span>Апгрейд</span>
+      </button>
+      <button id="nav-arena" type="button" class="flex h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold transition">
+        <i data-lucide="swords" class="h-4 w-4"></i>
+        <span>Арена</span>
+      </button>
+      <button id="nav-tasks" type="button" class="flex h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold transition">
+        <i data-lucide="gift" class="h-4 w-4"></i>
+        <span>Задания</span>
+      </button>
+      <button id="nav-top" type="button" class="flex h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold transition">
+        <i data-lucide="trophy" class="h-4 w-4"></i>
+        <span>Топ</span>
+      </button>
+      <button id="nav-stats" type="button" class="flex h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold transition">
+        <i data-lucide="list-ordered" class="h-4 w-4"></i>
+        <span>История</span>
+      </button>
+      <button id="nav-profile" type="button" class="flex h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold transition">
+        <i data-lucide="user" class="h-4 w-4"></i>
+        <span>Профиль</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- Deposit / Withdraw Modal with Payment Moderation Fallback -->
+  <div id="wallet-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/85 p-4 backdrop-blur-sm">
+    <div class="cyber-card w-full max-w-sm rounded-2xl p-5">
+      <div class="flex items-center justify-between">
+        <h3 id="modal-title" class="text-base font-extrabold text-white">Пополнение баланса</h3>
+        <button id="btn-close-modal" type="button" class="flex h-8 w-8 items-center justify-center rounded-lg bg-white/5 text-zinc-400 hover:text-white">
+          <i data-lucide="x" class="h-4 w-4"></i>
+        </button>
+      </div>
+      <p id="modal-subtitle" class="mt-1 text-xs text-zinc-400">Выберите способ оплаты</p>
+
+      <div id="deposit-methods-box" class="mt-3 grid grid-cols-3 gap-1.5">
+        <button type="button" data-pay-method="stars" class="pay-method-btn flex flex-col items-center justify-center rounded-xl border border-fuchsia-400 bg-purple-500/20 p-2 text-center transition">
+          <span class="text-base">⭐</span>
+          <span class="mt-0.5 text-[10px] font-bold text-white">Stars</span>
+        </button>
+        <button type="button" data-pay-method="xrocket" class="pay-method-btn flex flex-col items-center justify-center rounded-xl border border-white/10 bg-[#08060d] p-2 text-center transition">
+          <span class="text-base">🚀</span>
+          <span class="mt-0.5 text-[10px] font-bold text-zinc-300">xRocket</span>
+        </button>
+        <button type="button" data-pay-method="tgwallet" class="pay-method-btn flex flex-col items-center justify-center rounded-xl border border-white/10 bg-[#08060d] p-2 text-center transition">
+          <span class="text-base">👛</span>
+          <span class="mt-0.5 text-[10px] font-bold text-zinc-300">TG Wallet</span>
+        </button>
+      </div>
+
+      <div id="withdraw-target-box" class="mt-3 hidden">
+        <label class="mb-1 block text-[11px] font-bold text-zinc-400">Куда вывести (@username или TON-кошелёк)</label>
+        <input id="modal-target-input" type="text" placeholder="@username или UQ..."
+          class="h-10 w-full rounded-xl border border-purple-500/30 bg-[#07050c] px-3 text-xs font-bold text-white outline-none focus:border-purple-400" />
+      </div>
+
+      <div id="modal-presets" class="mt-3 grid grid-cols-4 gap-2"></div>
+
+      <div class="mt-3">
+        <input id="modal-amount-input" type="number" min="1" step="1" value="50"
+          class="font-mono-num h-11 w-full rounded-xl border border-purple-500/30 bg-[#07050c] px-3.5 text-base font-extrabold text-white outline-none focus:border-purple-400" />
+      </div>
+
+      <!-- Status Banner if Payment Not Detected -->
+      <div id="payment-moderation-alert" class="mt-3 hidden rounded-xl border border-amber-500/40 bg-amber-950/35 p-3 text-left">
+        <div class="flex items-start gap-2">
+          <i data-lucide="alert-triangle" class="mt-0.5 h-4 w-4 shrink-0 text-amber-400"></i>
+          <div class="text-[11px] leading-relaxed text-amber-100">
+            <b>Оплата не замечена автоматически.</b><br/>
+            Заявка отправлена в группу выдач на модерацию — администратор проверит перевод и начислит баланс через админ-панель.
+          </div>
+        </div>
+      </div>
+
+      <button id="btn-modal-confirm" type="button" class="upup-btn mt-4 flex h-11 w-full items-center justify-center rounded-xl text-xs uppercase tracking-wider">
+        Перейти к оплате
+      </button>
+
+      <!-- Verify / Send to Moderation Button -->
+      <button id="btn-verify-deposit" type="button" class="mt-2 hidden h-10 w-full items-center justify-center gap-1.5 rounded-xl border border-fuchsia-400/40 bg-fuchsia-500/15 text-xs font-bold text-fuchsia-200 hover:bg-fuchsia-500/25 transition">
+        <i data-lucide="shield-check" class="h-4 w-4"></i>
+        <span>Я оплатил · Проверить пополнение</span>
+      </button>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // Укажи URL своего бэкенда (когда поднимешь сервер бота)
+      const API_BASE_URL = '';
+      const BOT_USERNAME = 'UpUpGameBot';
+      const STAR_TO_GRAM = 0.01;
+      const MIN_STARS = 10;
+      const MIN_GRAMS = 0.1;
+      const STORAGE_KEY = 'upup_tma_prod_v6';
+
+      // Полный ноль при старте — никакой халявы
+      const DEFAULT_STATE = {
+        currency: 'stars',
+        betAmount: 10,
+        multiplier: 2.0,
+        soundEnabled: true,
+        hapticsEnabled: true,
+        turbo: false,
+        balances: { stars: 0, grams: 0 },
+        deposited: { stars: 0, grams: 0 },
+        pendingWithdraw: { stars: 0, grams: 0 },
+        completedTasks: [],
+        history: []
+      };
+
+      // Задания подгружаются только с сервера админ-панели бота (GET /api/tasks)
+      let adminTasks = [];
+
+      let state = loadState();
+      let activeTab = 'upgrade';
+      let statCurrencyFilter = 'all';
+      let statResultFilter = 'all';
+      let isSpinning = false;
+      let pointerAngleDeg = 0;
+      let audioCtx = null;
+      let modalContext = { action: 'deposit', currency: 'stars', method: 'stars', orderId: null };
+      let tgUserObj = { id: 0, username: '', first_name: 'Telegram User', is_premium: false };
+
+      const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+      if (tg) {
+        try {
+          tg.ready();
+          tg.expand();
+          tg.setHeaderColor('#06040a');
+          tg.setBackgroundColor('#050408');
+        } catch (e) {}
+      }
+
+      function triggerHaptic(type) {
+        if (!state.hapticsEnabled || !tg || !tg.HapticFeedback) return;
+        try {
+          if (type === 'impact') tg.HapticFeedback.impactOccurred('medium');
+          else if (type === 'tick') tg.HapticFeedback.selectionChanged();
+          else if (type === 'win') tg.HapticFeedback.notificationOccurred('success');
+          else if (type === 'lose') tg.HapticFeedback.notificationOccurred('error');
+        } catch (e) {}
+      }
+
+      function initTelegramProfile() {
+        const user = tg && tg.initDataUnsafe && tg.initDataUnsafe.user ? tg.initDataUnsafe.user : null;
+        const fullNameEl = document.getElementById('tg-fullname');
+        const userEl = document.getElementById('tg-username');
+        const idEl = document.getElementById('tg-id');
+        const fallbackEl = document.getElementById('tg-avatar-fallback');
+        const imgEl = document.getElementById('tg-avatar-img');
+        const premEl = document.getElementById('tg-premium-badge');
+        const envEl = document.getElementById('tg-env-status');
+
+        if (user) {
+          tgUserObj = user;
+          const fullName = [user.first_name, user.last_name].filter(Boolean).join(' ') || 'Telegram User';
+          fullNameEl.textContent = fullName;
+          userEl.textContent = user.username ? `@${user.username}` : 'Без username';
+          idEl.textContent = `ID: ${user.id}`;
+          fallbackEl.textContent = fullName.charAt(0).toUpperCase();
+          if (user.photo_url) {
+            imgEl.src = user.photo_url;
+            imgEl.classList.remove('hidden');
+            fallbackEl.classList.add('hidden');
+          }
+          if (user.is_premium) premEl.classList.remove('hidden');
+          envEl.textContent = `Telegram Mini App · ${user.language_code ? user.language_code.toUpperCase() : 'RU'}`;
+        } else {
+          fullNameEl.textContent = 'Telegram Guest';
+          userEl.textContent = '@guest';
+          idEl.textContent = 'ID: не авторизован';
+          fallbackEl.textContent = 'U';
+          envEl.textContent = 'Откройте через Telegram-бота';
+        }
+      }
+
+      async function syncUserBalanceFromServer() {
+        if (!API_BASE_URL || !tg || !tg.initData) return;
+        try {
+          const res = await fetch(`${API_BASE_URL}/api/user/me`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ initData: tg.initData })
+          });
+          const data = await res.json();
+          if (data && data.balances) {
+            state.balances.stars = Number(data.balances.stars) || 0;
+            state.balances.grams = Number(data.balances.grams) || 0;
+            if (data.deposited) {
+              state.deposited.stars = Number(data.deposited.stars) || 0;
+              state.deposited.grams = Number(data.deposited.grams) || 0;
+            }
+            if (data.pendingWithdraw) {
+              state.pendingWithdraw.stars = Number(data.pendingWithdraw.stars) || 0;
+              state.pendingWithdraw.grams = Number(data.pendingWithdraw.grams) || 0;
+            }
+            if (Array.isArray(data.completedTasks)) {
+              state.completedTasks = data.completedTasks;
+            }
+            saveState();
+            renderNavigationAndHeader();
+            renderUpgradePanel();
+          }
+        } catch (e) {}
+      }
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            return {
+              ...DEFAULT_STATE,
+              ...parsed,
+              balances: { ...DEFAULT_STATE.balances, ...(parsed.balances || {}) },
+              deposited: { ...DEFAULT_STATE.deposited, ...(parsed.deposited || {}) },
+              pendingWithdraw: { ...DEFAULT_STATE.pendingWithdraw, ...(parsed.pendingWithdraw || {}) },
+              completedTasks: Array.isArray(parsed.completedTasks) ? parsed.completedTasks : [],
+              history: Array.isArray(parsed.history) ? parsed.history : []
+            };
+          }
+        } catch (e) {}
+        return JSON.parse(JSON.stringify(DEFAULT_STATE));
+      }
+
+      function saveState() {
+        try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (e) {}
+      }
+
+      function playTone(freq, duration, type = 'sine', vol = 0.06) {
+        if (!state.soundEnabled) return;
+        try {
+          if (!audioCtx) {
+            const Ctx = window.AudioContext || window.webkitAudioContext;
+            if (!Ctx) return;
+            audioCtx = new Ctx();
+          }
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (e) {}
+      }
+
+      function playWinSound() {
+        playTone(523.25, 0.11, 'triangle', 0.09);
+        setTimeout(() => playTone(659.25, 0.11, 'triangle', 0.09), 85);
+        setTimeout(() => playTone(880.0, 0.24, 'triangle', 0.11), 170);
+      }
+
+      function playLoseSound() {
+        playTone(210, 0.14, 'sawtooth', 0.05);
+        setTimeout(() => playTone(145, 0.25, 'sawtooth', 0.05), 110);
+      }
+
+      function formatVal(val, curr) {
+        return curr === 'stars' ? Math.round(val).toLocaleString('ru-RU') : Number(val).toFixed(2);
+      }
+
+      function currIcon(curr) {
+        return curr === 'stars' ? '⭐' : '💎';
+      }
+
+      function getMinBet(curr) {
+        return curr === 'stars' ? MIN_STARS : MIN_GRAMS;
+      }
+
+      function getDisplayChance(mult) {
+        return Math.min(85, Math.max(1.5, +(95 / mult).toFixed(2)));
+      }
+
+      function getRealChance(mult, betVal, curr) {
+        const disp = getDisplayChance(mult);
+        const isHighBet = (curr === 'stars' && betVal > 1000) || (curr === 'grams' && betVal > 10);
+        return disp / (isHighBet ? 4 : 1.5);
+      }
+
+      function secureRandomPercent() {
+        if (window.crypto && window.crypto.getRandomValues) {
+          const arr = new Uint32Array(1);
+          window.crypto.getRandomValues(arr);
+          return (arr[0] / 4294967296) * 100;
+        }
+        return Math.random() * 100;
+      }
+
+      function showToast(msg, type = 'info') {
+        const container = document.getElementById('toast-container');
+        const el = document.createElement('div');
+        const styles = type === 'win'
+          ? 'border-emerald-400/40 bg-emerald-950/95 text-emerald-200'
+          : type === 'lose'
+          ? 'border-rose-500/40 bg-rose-950/95 text-rose-200'
+          : 'border-amber-400/40 bg-[#1c1429]/95 text-amber-200';
+        el.className = `pointer-events-auto rounded-xl border px-3.5 py-2.5 text-center text-xs font-bold shadow-2xl backdrop-blur-md transition-all duration-300 ${styles}`;
+        el.textContent = msg;
+        container.appendChild(el);
+        setTimeout(() => {
+          el.style.opacity = '0';
+          el.style.transform = 'translateY(-6px)';
+          setTimeout(() => el.remove(), 280);
+        }, 3200);
+      }
+
+      // ==================== UPGRADE WHEEL ====================
+      function drawWheel(chancePercent, pointerDeg) {
+        const canvas = document.getElementById('wheel-canvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2;
+
+        ctx.clearRect(0, 0, w, h);
+
+        const aura = ctx.createRadialGradient(cx, cy, 110, cx, cy, 255);
+        aura.addColorStop(0, 'rgba(192, 38, 211, 0.22)');
+        aura.addColorStop(0.6, 'rgba(109, 40, 217, 0.08)');
+        aura.addColorStop(1, 'rgba(5, 4, 8, 0)');
+        ctx.fillStyle = aura;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 255, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, 236, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.25)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        for (let i = 0; i < 60; i++) {
+          const ang = (i * 6 - 90) * (Math.PI / 180);
+          const isMajor = i % 5 === 0;
+          const r1 = isMajor ? 221 : 226;
+          const r2 = 233;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(ang) * r1, cy + Math.sin(ang) * r1);
+          ctx.lineTo(cx + Math.cos(ang) * r2, cy + Math.sin(ang) * r2);
+          ctx.strokeStyle = isMajor ? 'rgba(244, 114, 182, 0.7)' : 'rgba(168, 85, 247, 0.22)';
+          ctx.lineWidth = isMajor ? 2.5 : 1.5;
+          ctx.stroke();
+        }
+
+        const trackRadius = 186, trackWidth = 34;
+        const baseGrad = ctx.createRadialGradient(cx, cy, 168, cx, cy, 204);
+        baseGrad.addColorStop(0, '#0f0a1a');
+        baseGrad.addColorStop(0.5, '#19112b');
+        baseGrad.addColorStop(1, '#0d0917');
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, trackRadius, 0, Math.PI * 2);
+        ctx.strokeStyle = baseGrad;
+        ctx.lineWidth = trackWidth;
+        ctx.stroke();
+
+        const startRad = -Math.PI / 2;
+        const winSweepRad = (chancePercent / 100) * Math.PI * 2;
+        const endRad = startRad + winSweepRad;
+
+        const winGrad = ctx.createLinearGradient(cx - 195, cy - 195, cx + 195, cy + 195);
+        winGrad.addColorStop(0, '#6d28d9');
+        winGrad.addColorStop(0.35, '#a855f7');
+        winGrad.addColorStop(0.7, '#d946ef');
+        winGrad.addColorStop(1, '#f472b6');
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, trackRadius, startRad, endRad);
+        ctx.strokeStyle = winGrad;
+        ctx.lineWidth = trackWidth;
+        ctx.shadowColor = 'rgba(236, 72, 153, 0.8)';
+        ctx.shadowBlur = 22;
+        ctx.stroke();
+        ctx.restore();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, 162, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(192, 132, 252, 0.28)';
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        const pRad = (pointerDeg - 90) * (Math.PI / 180);
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(pRad);
+
+        ctx.beginPath();
+        ctx.moveTo(213, 0);
+        ctx.lineTo(244, -13);
+        ctx.lineTo(244, 13);
+        ctx.closePath();
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = '#f472b6';
+        ctx.shadowBlur = 16;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(164, 0);
+        ctx.lineTo(212, 0);
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 4;
+        ctx.lineCap = 'round';
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // ==================== ARENA: NEON CHANCE WHEEL ====================
+      const ARENA_PALETTE = [
+        { main: '#ec4899', light: '#f472b6', dark: '#9d174d' },
+        { main: '#8b5cf6', light: '#a78bfa', dark: '#5b21b6' },
+        { main: '#3b82f6', light: '#60a5fa', dark: '#1e40af' },
+        { main: '#10b981', light: '#34d399', dark: '#065f46' },
+        { main: '#f59e0b', light: '#fbbf24', dark: '#92400e' },
+        { main: '#06b6d4', light: '#22d3ee', dark: '#155e75' }
+      ];
+
+      let arena = {
+        round: 1,
+        status: 'waiting',
+        timeLeft: 8,
+        timerId: null,
+        rotationDeg: 0,
+        winnerId: null,
+        players: []
+      };
+
+      function getArenaTotalStars() {
+        return arena.players.reduce((sum, p) => sum + p.starsEquiv, 0);
+      }
+
+      function drawArenaWheel() {
+        const canvas = document.getElementById('arena-wheel-canvas');
+        if (!canvas) return;
+        const ctx = canvas.getContext('2d');
+        const w = canvas.width, h = canvas.height, cx = w / 2, cy = h / 2;
+
+        ctx.clearRect(0, 0, w, h);
+
+        const outerAura = ctx.createRadialGradient(cx, cy, 130, cx, cy, 290);
+        outerAura.addColorStop(0, 'rgba(217, 70, 239, 0.25)');
+        outerAura.addColorStop(0.65, 'rgba(124, 58, 237, 0.08)');
+        outerAura.addColorStop(1, 'rgba(5, 4, 8, 0)');
+        ctx.fillStyle = outerAura;
+        ctx.beginPath();
+        ctx.arc(cx, cy, 290, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, 266, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(216, 180, 254, 0.35)';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        for (let i = 0; i < 72; i++) {
+          const a = (i * 5) * (Math.PI / 180);
+          const major = i % 6 === 0;
+          const r1 = major ? 250 : 256;
+          const r2 = 264;
+          ctx.beginPath();
+          ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+          ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
+          ctx.strokeStyle = major ? 'rgba(244, 114, 182, 0.8)' : 'rgba(168, 85, 247, 0.25)';
+          ctx.lineWidth = major ? 2.5 : 1.2;
+          ctx.stroke();
+        }
+
+        const total = getArenaTotalStars();
+        const wheelRadius = 240;
+        const innerRadius = 112;
+
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate((arena.rotationDeg * Math.PI) / 180);
+
+        if (total <= 0 || arena.players.length === 0) {
+          const emptyGrad = ctx.createRadialGradient(0, 0, innerRadius, 0, 0, wheelRadius);
+          emptyGrad.addColorStop(0, '#0d0918');
+          emptyGrad.addColorStop(1, '#1a1130');
+          ctx.beginPath();
+          ctx.arc(0, 0, wheelRadius, 0, Math.PI * 2);
+          ctx.fillStyle = emptyGrad;
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(168, 85, 247, 0.25)';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        } else {
+          let startRad = -Math.PI / 2;
+          arena.players.forEach((p) => {
+            const share = p.starsEquiv / total;
+            const sweepRad = share * Math.PI * 2;
+            const endRad = startRad + sweepRad;
+            const pal = p.palette;
+
+            const segGrad = ctx.createRadialGradient(0, 0, innerRadius, 0, 0, wheelRadius);
+            segGrad.addColorStop(0, pal.dark);
+            segGrad.addColorStop(0.65, pal.main);
+            segGrad.addColorStop(1, pal.light);
+
+            ctx.save();
+            ctx.beginPath();
+            ctx.moveTo(0, 0);
+            ctx.arc(0, 0, wheelRadius, startRad, endRad);
+            ctx.closePath();
+            ctx.fillStyle = segGrad;
+
+            if (arena.status === 'finished' && arena.winnerId === p.id) {
+              ctx.shadowColor = pal.light;
+              ctx.shadowBlur = 30;
+            }
+            ctx.fill();
+
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.45)';
+            ctx.lineWidth = 2.5;
+            ctx.stroke();
+            ctx.restore();
+
+            if (share >= 0.065) {
+              const midRad = startRad + sweepRad / 2;
+              ctx.save();
+              ctx.rotate(midRad);
+              ctx.textAlign = 'right';
+              ctx.fillStyle = '#ffffff';
+              ctx.font = 'bold 14px "Space Grotesk", sans-serif';
+              ctx.shadowColor = 'rgba(0,0,0,0.85)';
+              ctx.shadowBlur = 5;
+              ctx.fillText(p.name, wheelRadius - 18, -3);
+
+              ctx.fillStyle = 'rgba(255,255,255,0.88)';
+              ctx.font = '800 13px "JetBrains Mono", monospace';
+              ctx.fillText(`${(share * 100).toFixed(1)}%`, wheelRadius - 18, 14);
+              ctx.restore();
+            }
+
+            startRad = endRad;
+          });
+        }
+        ctx.restore();
+
+        ctx.beginPath();
+        ctx.arc(cx, cy, innerRadius + 4, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(244, 114, 182, 0.45)';
+        ctx.lineWidth = 3;
+        ctx.stroke();
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(cx, cy - wheelRadius + 14);
+        ctx.lineTo(cx - 18, cy - wheelRadius - 22);
+        ctx.lineTo(cx + 18, cy - wheelRadius - 22);
+        ctx.closePath();
+        ctx.fillStyle = '#ffffff';
+        ctx.shadowColor = '#ec4899';
+        ctx.shadowBlur = 18;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#f472b6';
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      function renderArenaUI() {
+        const total = getArenaTotalStars();
+        const myId = String(tgUserObj.id);
+        const me = arena.players.find(p => p.id === myId);
+        const myChance = total > 0 && me ? ((me.starsEquiv / total) * 100) : 0;
+
+        document.getElementById('arena-round-num').textContent = arena.round;
+        document.getElementById('arena-bank-stars').textContent = `⭐ ${Math.round(total).toLocaleString('ru-RU')}`;
+        document.getElementById('arena-my-chance').textContent = `Шанс: ${myChance.toFixed(1)}%`;
+        document.getElementById('arena-players-count').textContent = `${arena.players.length} игроков`;
+
+        const quickRow = document.getElementById('arena-quick-row');
+        const arenaInp = document.getElementById('arena-bet-input');
+        if (state.currency === 'stars') {
+          arenaInp.step = '1';
+          arenaInp.min = '10';
+          quickRow.innerHTML = [10, 50, 100, 500].map(v =>
+            `<button type="button" data-arena-set="${v}" class="arena-quick-btn font-mono-num h-8 rounded-lg border border-white/10 bg-white/[0.04] text-xs font-bold text-zinc-300 hover:text-white">${v} ⭐</button>`
+          ).join('');
+        } else {
+          arenaInp.step = '0.05';
+          arenaInp.min = '0.1';
+          quickRow.innerHTML = [0.1, 0.25, 0.5, 1].map(v =>
+            `<button type="button" data-arena-set="${v}" class="arena-quick-btn font-mono-num h-8 rounded-lg border border-white/10 bg-white/[0.04] text-xs font-bold text-zinc-300 hover:text-white">${v} 💎</button>`
+          ).join('');
+        }
+
+        document.querySelectorAll('.arena-quick-btn').forEach(btn => {
+          btn.addEventListener('click', () => { arenaInp.value = btn.dataset.arenaSet; });
+        });
+
+        const timerBadge = document.getElementById('arena-timer-badge');
+        if (arena.status === 'spinning') {
+          timerBadge.textContent = 'Крутим колесо...';
+        } else if (arena.status === 'finished') {
+          timerBadge.textContent = 'Раунд завершён';
+        } else if (arena.players.length >= 2) {
+          timerBadge.textContent = `Старт через ${arena.timeLeft}с`;
+        } else {
+          timerBadge.textContent = 'Ждём 2 игроков';
+        }
+
+        const listEl = document.getElementById('arena-players-list');
+        if (arena.players.length === 0) {
+          listEl.innerHTML = `<div class="rounded-xl border border-white/5 bg-black/30 p-3 text-center text-xs text-zinc-500">В раунде пока пусто. Займи первый сектор!</div>`;
+        } else {
+          listEl.innerHTML = arena.players
+            .slice()
+            .sort((a, b) => b.starsEquiv - a.starsEquiv)
+            .map(p => {
+              const pct = total > 0 ? ((p.starsEquiv / total) * 100).toFixed(1) : '0.0';
+              return `
+                <div class="flex items-center justify-between rounded-xl border border-white/5 bg-black/40 px-3 py-2 text-xs">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <span class="h-3 w-3 shrink-0 rounded-full" style="background:${p.palette.main}"></span>
+                    <span class="truncate font-bold text-white">${p.name}</span>
+                  </div>
+                  <div class="flex items-center gap-2.5 shrink-0">
+                    <span class="font-mono-num text-zinc-300">⭐ ${Math.round(p.starsEquiv)}</span>
+                    <span class="font-mono-num rounded bg-purple-500/20 px-1.5 py-0.5 text-[11px] font-extrabold text-fuchsia-300">${pct}%</span>
+                  </div>
+                </div>
+              `;
+            }).join('');
+        }
+
+        drawArenaWheel();
+      }
+
+      function startArenaCountdown() {
+        if (arena.timerId || arena.status !== 'waiting' || arena.players.length < 2) return;
+        arena.timeLeft = 8;
+        renderArenaUI();
+        arena.timerId = setInterval(() => {
+          arena.timeLeft -= 1;
+          renderArenaUI();
+          if (arena.timeLeft <= 0) {
+            clearInterval(arena.timerId);
+            arena.timerId = null;
+            spinArenaWheel();
+          }
+        }, 1000);
+      }
+
+      function spinArenaWheel() {
+        if (arena.players.length < 2) return;
+        arena.status = 'spinning';
+        renderArenaUI();
+        triggerHaptic('impact');
+
+        const total = getArenaTotalStars();
+        const roll = Math.random() * total;
+        let acc = 0;
+        let winner = arena.players[0];
+        let winMidDeg = 0;
+
+        for (const p of arena.players) {
+          const segDeg = (p.starsEquiv / total) * 360;
+          if (roll >= acc && roll < acc + p.starsEquiv) {
+            winner = p;
+            const margin = Math.min(4, segDeg * 0.15);
+            const offsetInSeg = margin + Math.random() * Math.max(1, segDeg - margin * 2);
+            winMidDeg = ((acc / total) * 360) + offsetInSeg;
+            break;
+          }
+          acc += p.starsEquiv;
+        }
+
+        const startRot = arena.rotationDeg % 360;
+        const targetRot = 360 * 7 + (360 - winMidDeg);
+        const duration = 4500;
+        const t0 = performance.now();
+        let lastStep = -1;
+
+        function anim(now) {
+          const p = Math.min(1, (now - t0) / duration);
+          const ease = 1 - Math.pow(1 - p, 4);
+          arena.rotationDeg = startRot + (targetRot - startRot) * ease;
+
+          const step = Math.floor(arena.rotationDeg / 15);
+          if (step !== lastStep) {
+            lastStep = step;
+            playTone(300 + p * 240, 0.025, 'sine', 0.025);
+            if (p < 0.9) triggerHaptic('tick');
+          }
+
+          drawArenaWheel();
+
+          if (p < 1) {
+            requestAnimationFrame(anim);
+          } else {
+            arena.status = 'finished';
+            arena.winnerId = winner.id;
+            drawArenaWheel();
+
+            const payout = Math.round(total * 0.90);
+            const myId = String(tgUserObj.id);
+
+            if (winner.id === myId) {
+              state.balances.stars += payout;
+              playWinSound();
+              triggerHaptic('win');
+              if (typeof confetti === 'function') confetti({ particleCount: 65, spread: 70, origin: { y: 0.55 } });
+              showToast(`Победа в Арене! +${payout} ⭐ (90% банка)`, 'win');
+            } else {
+              playLoseSound();
+              showToast(`Победил ${winner.name} и забрал ${payout} ⭐ (90%)`, 'info');
+            }
+
+            const me = arena.players.find(pl => pl.id === myId);
+            if (me) {
+              state.history.unshift({
+                id: Date.now(),
+                time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+                mode: 'Арена',
+                currency: 'stars',
+                bet: Math.round(me.starsEquiv),
+                win: winner.id === myId,
+                profit: winner.id === myId ? Math.round(payout - me.starsEquiv) : -Math.round(me.starsEquiv)
+              });
+            }
+
+            saveState();
+            renderNavigationAndHeader();
+
+            setTimeout(() => {
+              arena.round += 1;
+              arena.status = 'waiting';
+              arena.winnerId = null;
+              arena.rotationDeg = 0;
+              arena.players = [];
+              renderArenaUI();
+            }, 3000);
+          }
+        }
+        requestAnimationFrame(anim);
+      }
+
+      // ==================== TASKS (TELEGRAM CHANNELS FROM ADMIN PANEL) ====================
+      async function syncTasksFromBackend() {
+        if (!API_BASE_URL) return;
+        try {
+          const res = await fetch(`${API_BASE_URL}/api/tasks`);
+          const data = await res.json();
+          if (Array.isArray(data.tasks)) {
+            adminTasks = data.tasks;
+            if (activeTab === 'tasks') renderTasks();
+          }
+        } catch (e) {}
+      }
+
+      function renderTasks() {
+        const listEl = document.getElementById('tasks-list');
+        if (!adminTasks || adminTasks.length === 0) {
+          listEl.innerHTML = `<div class="rounded-xl border border-white/5 bg-black/30 p-6 text-center text-xs text-zinc-500">Активных заданий пока нет — следите за обновлениями в боте!</div>`;
+          return;
+        }
+
+        listEl.innerHTML = adminTasks.map(task => {
+          const done = state.completedTasks.includes(task.id);
+          const rewardLabel = `+${formatVal(task.reward, task.currency)} ${currIcon(task.currency)}`;
+          return `
+            <div class="flex flex-col justify-between gap-3 rounded-xl border p-3.5 sm:flex-row sm:items-center ${done ? 'border-emerald-500/25 bg-emerald-950/10 opacity-75' : 'border-purple-500/20 bg-black/40'}">
+              <div class="flex items-start gap-3 min-w-0">
+                <div class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-purple-500/15 text-purple-300">
+                  <i data-lucide="send" class="h-4 w-4"></i>
+                </div>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-2">
+                    <span class="truncate text-xs font-extrabold text-white">${task.title}</span>
+                    <span class="shrink-0 rounded-md bg-fuchsia-500/20 px-2 py-0.5 font-mono-num text-[11px] font-extrabold text-fuchsia-300">${rewardLabel}</span>
+                  </div>
+                  <p class="mt-0.5 text-[11px] text-zinc-400">${task.description || task.channelUsername}</p>
+                </div>
+              </div>
+
+              <div class="flex shrink-0 items-center gap-2">
+                ${done ? `
+                  <span class="flex h-9 items-center gap-1 rounded-xl border border-emerald-500/30 bg-emerald-500/15 px-3 text-xs font-bold text-emerald-300">
+                    <i data-lucide="check-circle-2" class="h-3.5 w-3.5"></i>
+                    <span>Выполнено</span>
+                  </span>
+                ` : `
+                  <button type="button" data-open-channel="${task.channelUrl}" class="task-open-btn flex h-9 items-center justify-center rounded-xl border border-purple-500/30 bg-purple-500/15 px-3 text-xs font-bold text-purple-200 hover:bg-purple-500/25 transition">
+                    Подписаться
+                  </button>
+                  <button type="button" data-verify-task="${task.id}" class="task-verify-btn upup-btn flex h-9 items-center justify-center rounded-xl px-3.5 text-xs">
+                    Проверить
+                  </button>
+                `}
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        if (window.lucide) lucide.createIcons();
+
+        document.querySelectorAll('.task-open-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            const url = btn.dataset.openChannel;
+            if (tg && tg.openTelegramLink && url.startsWith('https://t.me/')) {
+              tg.openTelegramLink(url);
+            } else {
+              window.open(url, '_blank');
+            }
+          });
+        });
+
+        document.querySelectorAll('.task-verify-btn').forEach(btn => {
+          btn.addEventListener('click', async () => {
+            const taskId = btn.dataset.verifyTask;
+            const task = adminTasks.find(t => t.id === taskId);
+            if (!task || state.completedTasks.includes(taskId)) return;
+
+            if (!API_BASE_URL) {
+              showToast('Проверка подписки доступна после запуска бота', 'info');
+              return;
+            }
+
+            btn.disabled = true;
+            btn.textContent = '...';
+
+            try {
+              const res = await fetch(`${API_BASE_URL}/api/tasks/verify`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ initData: tg ? tg.initData : '', taskId })
+              });
+              const data = await res.json();
+              if (!data.subscribed) {
+                btn.disabled = false;
+                btn.textContent = 'Проверить';
+                showToast('Подписка не найдена! Подпишитесь на канал и попробуйте снова.', 'lose');
+                triggerHaptic('lose');
+                return;
+              }
+
+              state.completedTasks.push(taskId);
+              state.balances[task.currency] = task.currency === 'stars'
+                ? Math.round(state.balances[task.currency] + task.reward)
+                : +(state.balances[task.currency] + task.reward).toFixed(2);
+
+              saveState();
+              renderNavigationAndHeader();
+              renderTasks();
+              playWinSound();
+              triggerHaptic('win');
+              showToast(`Награда начислена: +${formatVal(task.reward, task.currency)} ${currIcon(task.currency)}`, 'win');
+            } catch (e) {
+              btn.disabled = false;
+              btn.textContent = 'Проверить';
+              showToast('Ошибка связи с сервером бота', 'lose');
+            }
+          });
+        });
+      }
+
+      // ==================== TOP DEPOSITORS ====================
+      function renderTopDepositors() {
+        const myDepStars = state.deposited.stars + state.deposited.grams * 100;
+        const myName = tgUserObj.username ? `@${tgUserObj.username}` : tgUserObj.first_name;
+
+        const board = [];
+        if (myDepStars > 0) {
+          board.push({ name: myName, depStars: myDepStars, isMe: true });
+        }
+        board.sort((a, b) => b.depStars - a.depStars);
+
+        const topEl = document.getElementById('top-list');
+        if (board.length === 0) {
+          topEl.innerHTML = `<div class="rounded-xl border border-white/5 bg-black/30 p-6 text-center text-xs text-zinc-500">Топ пока пуст. Сделай первый депозит, чтобы возглавить рейтинг!</div>`;
+          return;
+        }
+
+        const medals = ['🥇', '🥈', '🥉'];
+        topEl.innerHTML = board.map((item, idx) => `
+          <div class="flex items-center justify-between rounded-xl border px-3.5 py-2.5 ${item.isMe ? 'border-fuchsia-400/50 bg-purple-500/15' : 'border-white/5 bg-black/40'}">
+            <div class="flex items-center gap-3 min-w-0">
+              <span class="w-6 text-center text-sm font-extrabold ${idx < 3 ? '' : 'text-zinc-500 font-mono-num'}">${medals[idx] || '#' + (idx + 1)}</span>
+              <span class="truncate text-xs font-bold text-white">${item.name}</span>
+            </div>
+            <div class="shrink-0 font-mono-num text-xs font-extrabold text-fuchsia-300">
+              ⭐ ${Math.round(item.depStars).toLocaleString('ru-RU')}
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // ==================== NAVIGATION & HEADER ====================
+      function renderNavigationAndHeader() {
+        document.getElementById('bal-stars').textContent = formatVal(state.balances.stars, 'stars');
+        document.getElementById('bal-grams').textContent = formatVal(state.balances.grams, 'grams');
+        document.getElementById('prof-bal-stars').textContent = formatVal(state.balances.stars, 'stars');
+        document.getElementById('prof-bal-grams').textContent = formatVal(state.balances.grams, 'grams');
+        document.getElementById('pending-stars').textContent = `${formatVal(state.pendingWithdraw.stars, 'stars')} ⭐`;
+        document.getElementById('pending-grams').textContent = `${formatVal(state.pendingWithdraw.grams, 'grams')} 💎`;
+
+        const unlocked = state.deposited.stars >= 15 || state.deposited.grams >= 0.15;
+        const banner = document.getElementById('withdraw-unlock-banner');
+        const statusEl = document.getElementById('withdraw-unlock-status');
+        if (unlocked) {
+          banner.classList.add('hidden');
+        } else {
+          banner.classList.remove('hidden');
+          statusEl.textContent = `${Math.min(15, Math.round(state.deposited.stars))} / 15 ⭐`;
+        }
+
+        const btnStars = document.getElementById('btn-curr-stars');
+        const btnGrams = document.getElementById('btn-curr-grams');
+        if (state.currency === 'stars') {
+          btnStars.className = 'flex h-8 items-center justify-center gap-1 rounded-lg bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-600 px-2 text-[11px] font-extrabold text-white shadow-md whitespace-nowrap transition sm:px-2.5 sm:text-xs';
+          btnGrams.className = 'flex h-8 items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-bold text-zinc-400 hover:text-white whitespace-nowrap transition sm:px-2.5 sm:text-xs';
+        } else {
+          btnGrams.className = 'flex h-8 items-center justify-center gap-1 rounded-lg bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-600 px-2 text-[11px] font-extrabold text-white shadow-md whitespace-nowrap transition sm:px-2.5 sm:text-xs';
+          btnStars.className = 'flex h-8 items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-bold text-zinc-400 hover:text-white whitespace-nowrap transition sm:px-2.5 sm:text-xs';
+        }
+
+        ['upgrade', 'arena', 'tasks', 'top', 'stats', 'profile'].forEach(tab => {
+          const navBtn = document.getElementById(`nav-${tab}`);
+          const viewEl = document.getElementById(`view-${tab}`);
+          if (activeTab === tab) {
+            navBtn.className = 'flex h-12 flex-col items-center justify-center gap-0.5 rounded-xl bg-gradient-to-b from-purple-500/25 to-fuchsia-500/15 text-[10px] font-extrabold text-fuchsia-200 border border-fuchsia-500/35 transition';
+            viewEl.classList.remove('hidden');
+          } else {
+            navBtn.className = 'flex h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold text-zinc-400 hover:text-zinc-200 transition';
+            viewEl.classList.add('hidden');
+          }
+        });
+      }
+
+      function renderUpgradePanel() {
+        const curr = state.currency;
+        const icon = currIcon(curr);
+        const minBet = getMinBet(curr);
+        const betInput = document.getElementById('bet-input');
+
+        betInput.step = curr === 'stars' ? '1' : '0.05';
+        betInput.min = String(minBet);
+        if (document.activeElement !== betInput) betInput.value = state.betAmount;
+
+        document.getElementById('bet-curr-label').textContent = curr === 'stars' ? '⭐ STARS' : '💎 GRAMS';
+        document.getElementById('avail-balance').textContent = `${icon} ${formatVal(state.balances[curr], curr)}`;
+        document.getElementById('min-bet-label').textContent = curr === 'stars' ? 'Мин: 10 ⭐' : 'Мин: 0.1 💎';
+
+        const betVal = Math.max(0, Number(state.betAmount) || 0);
+        document.getElementById('bet-equiv').textContent = curr === 'stars'
+          ? `≈ ${formatVal(betVal * STAR_TO_GRAM, 'grams')} 💎`
+          : `≈ ${formatVal(betVal / STAR_TO_GRAM, 'stars')} ⭐`;
+
+        const mult = state.multiplier;
+        const displayChance = getDisplayChance(mult);
+
+        document.getElementById('wheel-chance').textContent = `${displayChance.toFixed(2)}%`;
+        document.getElementById('wheel-mult-badge').textContent = `×${mult.toFixed(2)}`;
+        document.getElementById('slider-mult-val').textContent = `×${mult.toFixed(2)}`;
+        document.getElementById('mult-slider').value = mult;
+
+        if (!isSpinning) drawWheel(displayChance, pointerAngleDeg);
+
+        document.querySelectorAll('.mult-btn').forEach(btn => {
+          const m = Number(btn.dataset.mult);
+          btn.className = Math.abs(m - mult) < 0.01
+            ? 'mult-btn flex h-10 items-center justify-center rounded-xl border border-pink-400 bg-gradient-to-r from-purple-500/30 to-pink-500/25 text-xs font-extrabold text-white shadow-[0_0_15px_rgba(217,70,239,0.35)] transition'
+            : 'mult-btn flex h-10 items-center justify-center rounded-xl border border-white/10 bg-[#08060d] text-xs font-extrabold text-zinc-300 hover:border-purple-400/50 transition';
+        });
+
+        const potential = curr === 'stars' ? Math.round(betVal * mult) : +(betVal * mult).toFixed(2);
+        document.getElementById('potential-win').textContent = `${icon} ${formatVal(potential, curr)}`;
+
+        const btnUpgrade = document.getElementById('btn-upgrade');
+        btnUpgrade.disabled = isSpinning || !(betVal >= minBet && betVal <= state.balances[curr] + 1e-9);
+
+        const strip = document.getElementById('recent-strip');
+        if (state.history.length === 0) {
+          strip.innerHTML = `<div class="py-1.5 text-xs text-zinc-500">Сделайте первый спин, чтобы открыть историю</div>`;
+        } else {
+          strip.innerHTML = state.history.slice(0, 15).map(h => `
+            <div class="flex shrink-0 items-center gap-2 rounded-xl border px-3 py-1.5 text-xs ${h.win ? 'border-emerald-500/30 bg-emerald-500/10' : 'border-rose-500/25 bg-rose-500/5'}">
+              <span class="font-mono-num font-extrabold ${h.win ? 'text-emerald-400' : 'text-rose-400'}">${h.multiplier ? '×' + h.multiplier.toFixed(2) : h.mode}</span>
+              <span class="font-mono-num text-zinc-300">${currIcon(h.currency)} ${formatVal(h.bet, h.currency)}</span>
+            </div>
+          `).join('');
+        }
+      }
+
+      function executeUpgrade() {
+        if (isSpinning) return;
+        const curr = state.currency;
+        const minBet = getMinBet(curr);
+        const betVal = Math.max(0, Number(state.betAmount) || 0);
+
+        if (betVal < minBet) {
+          showToast(`Минимальная ставка — ${curr === 'stars' ? '10 ⭐' : '0.1 💎'}`, 'lose');
+          return;
+        }
+        if (betVal > state.balances[curr] + 1e-9) {
+          showToast('Недостаточно средств на балансе', 'lose');
+          return;
+        }
+
+        isSpinning = true;
+        triggerHaptic('impact');
+
+        const mult = state.multiplier;
+        const displayChance = getDisplayChance(mult);
+        const realChance = getRealChance(mult, betVal, curr);
+        const potential = curr === 'stars' ? Math.round(betVal * mult) : +(betVal * mult).toFixed(2);
+
+        state.balances[curr] = curr === 'stars'
+          ? Math.max(0, Math.round(state.balances[curr] - betVal))
+          : Math.max(0, +(state.balances[curr] - betVal).toFixed(2));
+
+        renderNavigationAndHeader();
+        renderUpgradePanel();
+
+        const roll = secureRandomPercent();
+        const isWin = roll < realChance;
+
+        const winZoneDeg = displayChance * 3.6;
+        let stopDeg;
+        if (isWin) {
+          const margin = Math.min(4, winZoneDeg * 0.12);
+          stopDeg = margin + Math.random() * Math.max(1, winZoneDeg - margin * 2);
+        } else {
+          const loseSpan = 360 - winZoneDeg;
+          const margin = Math.min(4, loseSpan * 0.08);
+          stopDeg = winZoneDeg + margin + Math.random() * Math.max(2, loseSpan - margin * 2);
+        }
+
+        const extraTurns = state.turbo ? 360 * 3 : 360 * 6;
+        const startAngle = pointerAngleDeg % 360;
+        const targetAngle = extraTurns + stopDeg;
+        const durationMs = state.turbo ? 850 : 4200;
+        const startTime = performance.now();
+
+        const wrapper = document.getElementById('wheel-wrapper');
+        wrapper.classList.remove('wheel-win-glow', 'wheel-lose-glow');
+        document.getElementById('wheel-status-label').textContent = 'Крутим...';
+
+        let lastTickStep = -1;
+
+        function animateFrame(now) {
+          const elapsed = now - startTime;
+          const progress = Math.min(1, elapsed / durationMs);
+          const easeOut = 1 - Math.pow(1 - progress, 5);
+          pointerAngleDeg = startAngle + (targetAngle - startAngle) * easeOut;
+
+          const tickStep = Math.floor(pointerAngleDeg / 18);
+          if (tickStep !== lastTickStep) {
+            lastTickStep = tickStep;
+            playTone(340 + progress * 220, 0.025, 'sine', 0.025);
+            if (!state.turbo && progress < 0.92) triggerHaptic('tick');
+          }
+
+          drawWheel(displayChance, pointerAngleDeg);
+
+          if (progress < 1) {
+            requestAnimationFrame(animateFrame);
+          } else {
+            pointerAngleDeg = stopDeg;
+            drawWheel(displayChance, pointerAngleDeg);
+            finishSpin(isWin, betVal, potential, mult, curr);
+          }
+        }
+        requestAnimationFrame(animateFrame);
+      }
+
+      function finishSpin(isWin, betVal, potential, mult, curr) {
+        const wrapper = document.getElementById('wheel-wrapper');
+        let profit;
+
+        if (isWin) {
+          state.balances[curr] = curr === 'stars'
+            ? Math.round(state.balances[curr] + potential)
+            : +(state.balances[curr] + potential).toFixed(2);
+          profit = curr === 'stars' ? Math.round(potential - betVal) : +(potential - betVal).toFixed(2);
+
+          wrapper.classList.add('wheel-win-glow');
+          document.getElementById('wheel-status-label').textContent = 'Залетело!';
+          playWinSound();
+          triggerHaptic('win');
+          if (typeof confetti === 'function') {
+            confetti({ particleCount: 55, spread: 60, origin: { y: 0.55 }, colors: ['#a855f7', '#ec4899', '#ffffff'] });
+          }
+          showToast(`Залетело! +${formatVal(potential, curr)} ${currIcon(curr)} (×${mult.toFixed(2)})`, 'win');
+        } else {
+          profit = curr === 'stars' ? -Math.round(betVal) : -Number(betVal.toFixed(2));
+          wrapper.classList.add('wheel-lose-glow');
+          document.getElementById('wheel-status-label').textContent = 'Мимо';
+          playLoseSound();
+          triggerHaptic('lose');
+          showToast(`Не зашло · −${formatVal(betVal, curr)} ${currIcon(curr)}`, 'lose');
+        }
+
+        state.history.unshift({
+          id: Date.now(),
+          time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+          mode: `×${mult.toFixed(2)}`,
+          currency: curr,
+          bet: betVal,
+          multiplier: mult,
+          win: isWin,
+          payout: isWin ? potential : 0,
+          profit: profit
+        });
+
+        if (state.history.length > 200) state.history.pop();
+        isSpinning = false;
+        saveState();
+        renderNavigationAndHeader();
+        renderUpgradePanel();
+        if (activeTab === 'stats') renderStats();
+      }
+
+      function renderStats() {
+        document.querySelectorAll('.stat-filter-btn').forEach(btn => {
+          const active = btn.dataset.statFilter === statCurrencyFilter;
+          btn.className = `stat-filter-btn h-8 rounded-lg px-3 text-xs font-bold whitespace-nowrap transition ${active ? 'bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white' : 'text-zinc-400 hover:text-white'}`;
+        });
+        document.querySelectorAll('.res-filter-btn').forEach(btn => {
+          const active = btn.dataset.resFilter === statResultFilter;
+          btn.className = `res-filter-btn h-7 rounded-md px-2.5 font-bold transition ${active ? 'bg-gradient-to-r from-purple-600 to-fuchsia-600 text-white' : 'text-zinc-400 hover:text-white'}`;
+        });
+
+        const byCurr = state.history.filter(h => statCurrencyFilter === 'all' || h.currency === statCurrencyFilter);
+        const total = byCurr.length;
+        const wins = byCurr.filter(h => h.win).length;
+        const losses = total - wins;
+        const winrate = total > 0 ? (wins / total) * 100 : 0;
+
+        document.getElementById('stat-total').textContent = total;
+        document.getElementById('stat-wl').textContent = `${wins} побед / ${losses} мимо`;
+        document.getElementById('stat-winrate').textContent = `${winrate.toFixed(1)}%`;
+
+        const bestWin = byCurr.filter(h => h.win && h.multiplier).reduce((max, h) => Math.max(max, h.multiplier), 0);
+        document.getElementById('stat-best').textContent = bestWin > 0 ? `Макс. икс: ×${bestWin.toFixed(2)}` : 'Макс. икс: —';
+
+        if (statCurrencyFilter === 'all') {
+          const wS = byCurr.filter(h => h.currency === 'stars').reduce((a, h) => a + h.bet, 0);
+          const wG = byCurr.filter(h => h.currency === 'grams').reduce((a, h) => a + h.bet, 0);
+          const pS = byCurr.filter(h => h.currency === 'stars').reduce((a, h) => a + h.profit, 0);
+          const pG = byCurr.filter(h => h.currency === 'grams').reduce((a, h) => a + h.profit, 0);
+          const wonS = byCurr.filter(h => h.currency === 'stars').reduce((a, h) => a + (h.payout || 0), 0);
+          const wonG = byCurr.filter(h => h.currency === 'grams').reduce((a, h) => a + (h.payout || 0), 0);
+
+          document.getElementById('stat-wagered').textContent = `⭐ ${formatVal(wS, 'stars')} · 💎 ${formatVal(wG, 'grams')}`;
+          document.getElementById('stat-won').textContent = `Выплачено: ⭐ ${formatVal(wonS, 'stars')} · 💎 ${formatVal(wonG, 'grams')}`;
+          document.getElementById('stat-profit').textContent = `⭐ ${pS >= 0 ? '+' : ''}${formatVal(pS, 'stars')} · 💎 ${pG >= 0 ? '+' : ''}${formatVal(pG, 'grams')}`;
+          document.getElementById('stat-profit').className = 'font-mono-num mt-1 text-xs font-extrabold text-white';
+        } else {
+          const c = statCurrencyFilter;
+          const ic = currIcon(c);
+          const wag = byCurr.reduce((a, h) => a + h.bet, 0);
+          const won = byCurr.reduce((a, h) => a + (h.payout || 0), 0);
+          const prof = byCurr.reduce((a, h) => a + h.profit, 0);
+          document.getElementById('stat-wagered').textContent = `${ic} ${formatVal(wag, c)}`;
+          document.getElementById('stat-won').textContent = `Выплачено: ${ic} ${formatVal(won, c)}`;
+          document.getElementById('stat-profit').textContent = `${ic} ${prof >= 0 ? '+' : ''}${formatVal(prof, c)}`;
+          document.getElementById('stat-profit').className = `font-mono-num mt-1 text-sm font-extrabold ${prof > 0 ? 'text-emerald-400' : prof < 0 ? 'text-rose-400' : 'text-white'}`;
+        }
+
+        const filteredRows = byCurr.filter(h => {
+          if (statResultFilter === 'win') return h.win;
+          if (statResultFilter === 'lose') return !h.win;
+          return true;
+        });
+
+        const tbody = document.getElementById('history-tbody');
+        if (filteredRows.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-zinc-500">Записей пока нет</td></tr>`;
+        } else {
+          tbody.innerHTML = filteredRows.slice(0, 60).map(h => `
+            <tr class="hover:bg-white/[0.02]">
+              <td class="font-mono-num py-2.5 pr-3 text-zinc-400">${h.time}</td>
+              <td class="font-mono-num py-2.5 pr-3 font-extrabold text-fuchsia-300">${h.mode || 'Апгрейд'}</td>
+              <td class="font-mono-num py-2.5 pr-3 font-bold text-white">${currIcon(h.currency)} ${formatVal(h.bet, h.currency)}</td>
+              <td class="py-2.5 pr-3">
+                <span class="rounded-md px-2 py-0.5 text-[10px] font-extrabold ${h.win ? 'bg-emerald-500/15 text-emerald-400' : 'bg-rose-500/15 text-rose-400'}">
+                  ${h.win ? 'ЗАШЛО' : 'МИМО'}
+                </span>
+              </td>
+              <td class="font-mono-num py-2.5 text-right font-extrabold ${h.profit >= 0 ? 'text-emerald-400' : 'text-rose-400'}">
+                ${h.profit >= 0 ? '+' : ''}${formatVal(h.profit, h.currency)} ${currIcon(h.currency)}
+              </td>
+            </tr>
+          `).join('');
+        }
+      }
+
+      // ==================== WALLET MODAL & MODERATION FALLBACK ====================
+      function openWalletModal(action, currency) {
+        modalContext = {
+          action,
+          currency,
+          method: currency === 'stars' ? 'stars' : 'xrocket',
+          orderId: `ORD_${Date.now()}_${Math.floor(1000 + Math.random() * 9000)}`
+        };
+
+        const modal = document.getElementById('wallet-modal');
+        const title = document.getElementById('modal-title');
+        const sub = document.getElementById('modal-subtitle');
+        const methodsBox = document.getElementById('deposit-methods-box');
+        const targetBox = document.getElementById('withdraw-target-box');
+        const presetsEl = document.getElementById('modal-presets');
+        const inputEl = document.getElementById('modal-amount-input');
+        const confirmBtn = document.getElementById('btn-modal-confirm');
+        const verifyBtn = document.getElementById('btn-verify-deposit');
+        const modAlert = document.getElementById('payment-moderation-alert');
+
+        modAlert.classList.add('hidden');
+        verifyBtn.classList.add('hidden');
+        verifyBtn.classList.remove('flex');
+
+        const isStars = currency === 'stars';
+        const presets = isStars ? [15, 50, 250, 1000] : [0.15, 1, 5, 25];
+
+        if (action === 'deposit') {
+          title.textContent = `Пополнение ${isStars ? '⭐ Stars' : '💎 Grams'}`;
+          sub.textContent = 'Выберите способ оплаты в Telegram';
+          methodsBox.classList.remove('hidden');
+          targetBox.classList.add('hidden');
+          confirmBtn.textContent = 'Перейти к оплате';
+          verifyBtn.classList.remove('hidden');
+          verifyBtn.classList.add('flex');
+          updatePayMethodUI();
+        } else {
+          title.textContent = `Вывод ${isStars ? '⭐ Stars' : '💎 Grams'}`;
+          sub.textContent = `Минимум: ${isStars ? '15 ⭐' : '0.15 💎'} · Доступно: ${currIcon(currency)} ${formatVal(state.balances[currency], currency)}`;
+          methodsBox.classList.add('hidden');
+          targetBox.classList.remove('hidden');
+          confirmBtn.textContent = 'Создать заявку на вывод';
+          document.getElementById('modal-target-input').value = tgUserObj.username ? `@${tgUserObj.username}` : '';
+        }
+
+        inputEl.step = isStars ? '1' : '0.05';
+        inputEl.value = presets[1];
+
+        presetsEl.innerHTML = presets.map(val => `
+          <button type="button" data-preset="${val}" class="modal-preset-btn font-mono-num h-9 rounded-lg border border-purple-500/25 bg-purple-500/10 text-xs font-bold text-purple-200 hover:bg-purple-500/25 transition">
+            ${val}
+          </button>
+        `).join('');
+
+        document.querySelectorAll('.modal-preset-btn').forEach(btn => {
+          btn.addEventListener('click', () => { inputEl.value = btn.dataset.preset; });
+        });
+
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+
+      function updatePayMethodUI() {
+        document.querySelectorAll('.pay-method-btn').forEach(btn => {
+          const active = btn.dataset.payMethod === modalContext.method;
+          btn.className = active
+            ? 'pay-method-btn flex flex-col items-center justify-center rounded-xl border border-fuchsia-400 bg-purple-500/25 p-2 text-center transition'
+            : 'pay-method-btn flex flex-col items-center justify-center rounded-xl border border-white/10 bg-[#08060d] p-2 text-center transition';
+        });
+      }
+
+      function closeWalletModal() {
+        const modal = document.getElementById('wallet-modal');
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+
+      async function sendPaymentToModerationGroup(payload) {
+        // 1. Отправка на сервер бота (который перешлёт в группу выдач на модерацию с кнопками «Выдать» / «Отклонить»)
+        if (API_BASE_URL) {
+          try {
+            await fetch(`${API_BASE_URL}/api/deposit/manual-review`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify(payload)
+            });
+          } catch (e) {}
+        }
+        // 2. Резервная отправка через Telegram WebApp sendData, если открыто через KeyboardButton
+        if (tg && typeof tg.sendData === 'function') {
+          try {
+            tg.sendData(JSON.stringify({ type: 'deposit_manual_review', ...payload }));
+          } catch (e) {}
+        }
+      }
+
+      // ==================== EVENT LISTENERS ====================
+      document.querySelectorAll('.pay-method-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          modalContext.method = btn.dataset.payMethod;
+          updatePayMethodUI();
+        });
+      });
+
+      document.getElementById('btn-curr-stars').addEventListener('click', () => {
+        if (isSpinning) return;
+        state.currency = 'stars';
+        state.betAmount = Math.max(MIN_STARS, Math.round(state.balances.stars * 0.1) || MIN_STARS);
+        saveState();
+        renderNavigationAndHeader();
+        renderUpgradePanel();
+        if (activeTab === 'arena') renderArenaUI();
+      });
+
+      document.getElementById('btn-curr-grams').addEventListener('click', () => {
+        if (isSpinning) return;
+        state.currency = 'grams';
+        state.betAmount = Math.max(MIN_GRAMS, +(state.balances.grams * 0.1).toFixed(2) || MIN_GRAMS);
+        saveState();
+        renderNavigationAndHeader();
+        renderUpgradePanel();
+        if (activeTab === 'arena') renderArenaUI();
+      });
+
+      document.getElementById('btn-header-topup').addEventListener('click', () => {
+        triggerHaptic('impact');
+        openWalletModal('deposit', state.currency);
+      });
+
+      ['upgrade', 'arena', 'tasks', 'top', 'stats', 'profile'].forEach(tab => {
+        document.getElementById(`nav-${tab}`).addEventListener('click', () => {
+          activeTab = tab;
+          triggerHaptic('tick');
+          renderNavigationAndHeader();
+          if (tab === 'upgrade') renderUpgradePanel();
+          if (tab === 'arena') renderArenaUI();
+          if (tab === 'tasks') renderTasks();
+          if (tab === 'top') renderTopDepositors();
+          if (tab === 'stats') renderStats();
+        });
+      });
+
+      document.getElementById('btn-goto-stats').addEventListener('click', () => {
+        activeTab = 'stats';
+        renderNavigationAndHeader();
+        renderStats();
+      });
+
+      document.getElementById('btn-arena-join').addEventListener('click', () => {
+        if (arena.status !== 'waiting') {
+          showToast('Колесо уже крутится, дождись окончания раунда!', 'info');
+          return;
+        }
+        const curr = state.currency;
+        const minBet = getMinBet(curr);
+        const val = Math.max(0, Number(document.getElementById('arena-bet-input').value) || 0);
+
+        if (val < minBet) {
+          showToast(`Минимальная ставка — ${curr === 'stars' ? '10 ⭐' : '0.1 💎'}`, 'lose');
+          return;
+        }
+        if (val > state.balances[curr] + 1e-9) {
+          showToast('Недостаточно средств на балансе', 'lose');
+          return;
+        }
+
+        state.balances[curr] = curr === 'stars'
+          ? Math.round(state.balances[curr] - val)
+          : +(state.balances[curr] - val).toFixed(2);
+
+        const starsEquiv = curr === 'stars' ? val : val * 100;
+        const myId = String(tgUserObj.id);
+        const myName = tgUserObj.username ? `@${tgUserObj.username}` : tgUserObj.first_name;
+        const existing = arena.players.find(p => p.id === myId);
+
+        if (existing) {
+          existing.starsEquiv += starsEquiv;
+        } else {
+          const palette = ARENA_PALETTE[arena.players.length % ARENA_PALETTE.length];
+          arena.players.push({ id: myId, name: myName, palette, starsEquiv });
+        }
+
+        saveState();
+        renderNavigationAndHeader();
+        renderArenaUI();
+        triggerHaptic('impact');
+        showToast(`Ставка ${formatVal(val, curr)} ${currIcon(curr)} принята в Арену!`, 'win');
+
+        if (arena.players.length >= 2) startArenaCountdown();
+      });
+
+      document.getElementById('bet-input').addEventListener('input', (e) => {
+        state.betAmount = Math.max(0, Number(e.target.value) || 0);
+        saveState();
+        renderUpgradePanel();
+      });
+
+      document.querySelectorAll('.pct-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (isSpinning) return;
+          const pct = Number(btn.dataset.pct);
+          const bal = state.balances[state.currency];
+          const minBet = getMinBet(state.currency);
+          state.betAmount = state.currency === 'stars'
+            ? Math.max(minBet, Math.floor(bal * pct))
+            : Math.max(minBet, +(bal * pct).toFixed(2));
+          document.getElementById('bet-input').value = state.betAmount;
+          triggerHaptic('tick');
+          saveState();
+          renderUpgradePanel();
+        });
+      });
+
+      document.querySelectorAll('.mult-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (isSpinning) return;
+          state.multiplier = Number(btn.dataset.mult);
+          triggerHaptic('tick');
+          saveState();
+          renderUpgradePanel();
+        });
+      });
+
+      document.getElementById('mult-slider').addEventListener('input', (e) => {
+        if (isSpinning) return;
+        state.multiplier = Number(e.target.value);
+        saveState();
+        renderUpgradePanel();
+      });
+
+      document.getElementById('toggle-turbo').addEventListener('change', (e) => {
+        state.turbo = e.target.checked;
+        saveState();
+      });
+
+      document.getElementById('btn-upgrade').addEventListener('click', executeUpgrade);
+
+      function syncSoundUI() {
+        const iconEl = document.getElementById('icon-sound');
+        iconEl.setAttribute('data-lucide', state.soundEnabled ? 'volume-2' : 'volume-x');
+        document.getElementById('toggle-sound-prof').checked = state.soundEnabled;
+        if (window.lucide) lucide.createIcons();
+      }
+
+      document.getElementById('btn-sound').addEventListener('click', () => {
+        state.soundEnabled = !state.soundEnabled;
+        syncSoundUI();
+        saveState();
+      });
+
+      document.getElementById('toggle-sound-prof').addEventListener('change', (e) => {
+        state.soundEnabled = e.target.checked;
+        syncSoundUI();
+        saveState();
+      });
+
+      document.getElementById('toggle-haptics').addEventListener('change', (e) => {
+        state.hapticsEnabled = e.target.checked;
+        saveState();
+      });
+
+      document.querySelectorAll('.stat-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => { statCurrencyFilter = btn.dataset.statFilter; renderStats(); });
+      });
+
+      document.querySelectorAll('.res-filter-btn').forEach(btn => {
+        btn.addEventListener('click', () => { statResultFilter = btn.dataset.resFilter; renderStats(); });
+      });
+
+      document.getElementById('btn-reset-stats').addEventListener('click', () => {
+        state.history = [];
+        saveState();
+        renderUpgradePanel();
+        renderStats();
+        showToast('История очищена', 'info');
+      });
+
+      document.querySelectorAll('.wallet-modal-btn').forEach(btn => {
+        btn.addEventListener('click', () => openWalletModal(btn.dataset.action, btn.dataset.curr));
+      });
+
+      document.getElementById('btn-close-modal').addEventListener('click', closeWalletModal);
+      document.getElementById('wallet-modal').addEventListener('click', (e) => {
+        if (e.target.id === 'wallet-modal') closeWalletModal();
+      });
+
+      // Кнопка 1: Создание платежа / заявки на вывод
+      document.getElementById('btn-modal-confirm').addEventListener('click', async () => {
+        const amount = Math.max(0, Number(document.getElementById('modal-amount-input').value) || 0);
+        const { action, currency, method, orderId } = modalContext;
+        if (amount <= 0) return;
+
+        if (action === 'deposit') {
+          if (API_BASE_URL) {
+            try {
+              const res = await fetch(`${API_BASE_URL}/api/deposit/create`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  initData: tg ? tg.initData : '',
+                  orderId,
+                  method,
+                  currency,
+                  amount
+                })
+              });
+              const data = await res.json();
+              if (data.invoiceLink && tg && tg.openInvoice) {
+                tg.openInvoice(data.invoiceLink, (status) => {
+                  if (status === 'paid') {
+                    syncUserBalanceFromServer();
+                    closeWalletModal();
+                    showToast(`Оплата Stars прошла успешно!`, 'win');
+                  } else {
+                    document.getElementById('payment-moderation-alert').classList.remove('hidden');
+                  }
+                });
+                return;
+              }
+              if (data.url && tg && tg.openTelegramLink) {
+                tg.openTelegramLink(data.url);
+                showToast('Счёт открыт. После оплаты нажмите «Я оплатил»', 'info');
+                return;
+              }
+            } catch (e) {}
+          }
+
+          // Если автоплатёж не вернул ссылку — сразу предупреждаем и отправляем в группу выдач на модерацию
+          const modPayload = {
+            orderId,
+            userId: tgUserObj.id,
+            username: tgUserObj.username ? `@${tgUserObj.username}` : 'без username',
+            firstName: tgUserObj.first_name,
+            method,
+            currency,
+            amount,
+            reason: 'Автоматический шлюз не зафиксировал оплату'
+          };
+          await sendPaymentToModerationGroup(modPayload);
+          document.getElementById('payment-moderation-alert').classList.remove('hidden');
+          triggerHaptic('lose');
+          showToast('Оплата не замечена — заявка передана в группу выдач на модерацию!', 'info');
+        } else {
+          // Вывод средств
+          if (currency === 'stars' && amount < 15) {
+            showToast('Минимальный вывод — 15 ⭐', 'lose');
+            return;
+          }
+          if (currency === 'grams' && amount < 0.15) {
+            showToast('Минимальный вывод — 0.15 💎', 'lose');
+            return;
+          }
+
+          const unlocked = state.deposited.stars >= 15 || state.deposited.grams >= 0.15;
+          if (!unlocked) {
+            showToast('Для первого вывода нужен депозит от 15 ⭐ или 0.15 💎!', 'lose');
+            triggerHaptic('lose');
+            return;
+          }
+
+          if (amount > state.balances[currency] + 1e-9) {
+            showToast('Недостаточно средств на балансе', 'lose');
+            return;
+          }
+
+          const target = document.getElementById('modal-target-input').value.trim();
+          if (!target) {
+            showToast('Укажите @username или кошелёк для вывода', 'lose');
+            return;
+          }
+
+          state.balances[currency] = currency === 'stars'
+            ? Math.round(state.balances[currency] - amount)
+            : +(state.balances[currency] - amount).toFixed(2);
+          state.pendingWithdraw[currency] = +(state.pendingWithdraw[currency] + amount).toFixed(2);
+
+          if (API_BASE_URL) {
+            try {
+              await fetch(`${API_BASE_URL}/api/withdraw/create`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  initData: tg ? tg.initData : '',
+                  userId: tgUserObj.id,
+                  username: tgUserObj.username,
+                  currency,
+                  amount,
+                  target
+                })
+              });
+            } catch (e) {}
+          }
+
+          saveState();
+          renderNavigationAndHeader();
+          renderUpgradePanel();
+          showToast(`Заявка на вывод ${formatVal(amount, currency)} ${currIcon(currency)} отправлена в группу выдач!`, 'info');
+          triggerHaptic('impact');
+          closeWalletModal();
+        }
+      });
+
+      // Кнопка 2: «Я оплатил · Проверить пополнение» -> если оплата не замечена, уходит в группу выдач на модерацию
+      document.getElementById('btn-verify-deposit').addEventListener('click', async () => {
+        const amount = Math.max(0, Number(document.getElementById('modal-amount-input').value) || 0);
+        const { currency, method, orderId } = modalContext;
+        if (amount <= 0) return;
+
+        const verifyBtn = document.getElementById('btn-verify-deposit');
+        verifyBtn.disabled = true;
+
+        let paymentConfirmed = false;
+        if (API_BASE_URL) {
+          try {
+            const res = await fetch(`${API_BASE_URL}/api/deposit/verify`, {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                initData: tg ? tg.initData : '',
+                orderId,
+                method,
+                currency,
+                amount
+              })
+            });
+            const data = await res.json();
+            if (data && data.paid) {
+              paymentConfirmed = true;
+              await syncUserBalanceFromServer();
+            }
+          } catch (e) {}
+        }
+
+        verifyBtn.disabled = false;
+
+        if (paymentConfirmed) {
+          playWinSound();
+          triggerHaptic('win');
+          showToast(`Оплата подтверждена! +${formatVal(amount, currency)} ${currIcon(currency)}`, 'win');
+          closeWalletModal();
+        } else {
+          // Оплата не замечена — сообщаем пользователю и отправляем в группу выдач на модерацию
+          const modPayload = {
+            orderId,
+            userId: tgUserObj.id,
+            username: tgUserObj.username ? `@${tgUserObj.username}` : 'без username',
+            firstName: tgUserObj.first_name,
+            method,
+            currency,
+            amount,
+            reason: 'Пользователь нажал «Я оплатил», но автоматическая оплата не замечена'
+          };
+          await sendPaymentToModerationGroup(modPayload);
+          document.getElementById('payment-moderation-alert').classList.remove('hidden');
+          triggerHaptic('lose');
+          showToast('Оплата не замечена! Заявка отправлена в группу выдач на модерацию.', 'info');
+        }
+      });
+
+      document.getElementById('btn-copy-ref').addEventListener('click', () => {
+        const link = `https://t.me/${BOT_USERNAME}?start=ref_${tgUserObj.id || 'upup'}`;
+        if (navigator.clipboard) navigator.clipboard.writeText(link).catch(() => {});
+        triggerHaptic('win');
+        showToast('Реф-ссылка скопирована (+1 ⭐ за друга с Premium/NFT)', 'info');
+      });
+
+      // Init
+      document.getElementById('toggle-turbo').checked = !!state.turbo;
+      document.getElementById('toggle-haptics').checked = !!state.hapticsEnabled;
+      initTelegramProfile();
+      syncSoundUI();
+      syncUserBalanceFromServer();
+      syncTasksFromBackend();
+      renderNavigationAndHeader();
+      renderUpgradePanel();
+      renderArenaUI();
+      renderTasks();
+    })();
+  </script>
+</body>
+</html>

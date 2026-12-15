@@ -79,7 +79,7 @@
             <span class="text-sm font-extrabold tracking-tight text-white sm:text-base">UpUp</span>
             <span class="hidden rounded-md border border-purple-400/30 bg-purple-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-purple-300 sm:inline">TMA</span>
           </div>
-          <p class="hidden text-[10px] text-zinc-400 sm:block">Апгрейд и Арена</p>
+          <p class="hidden text-[10px] text-zinc-400 sm:block">Апгрейд, Арена и Мины</p>
         </div>
       </div>
 
@@ -111,164 +111,263 @@
 
   <main class="mx-auto max-w-5xl px-3.5 pt-4">
 
-    <!-- ==================== TAB 1: UPGRADE ==================== -->
-    <section id="view-upgrade" class="space-y-4">
-      <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+    <!-- ==================== TAB 1: GAMES (UPGRADE + ARENA + MINES) ==================== -->
+    <section id="view-games" class="space-y-4">
+      <!-- Game Mode Switcher -->
+      <div class="grid grid-cols-3 gap-1.5 rounded-2xl border border-purple-500/20 bg-[#100c1a] p-1">
+        <button id="subgame-btn-upgrade" type="button" class="flex h-9 items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold transition">
+          <i data-lucide="zap" class="h-3.5 w-3.5"></i>
+          <span>Апгрейд</span>
+        </button>
+        <button id="subgame-btn-arena" type="button" class="flex h-9 items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold transition">
+          <i data-lucide="swords" class="h-3.5 w-3.5"></i>
+          <span>Арена</span>
+        </button>
+        <button id="subgame-btn-mines" type="button" class="flex h-9 items-center justify-center gap-1.5 rounded-xl text-xs font-extrabold transition">
+          <i data-lucide="bomb" class="h-3.5 w-3.5"></i>
+          <span>Мины</span>
+        </button>
+      </div>
 
-        <!-- Wheel -->
-        <div class="cyber-card order-1 flex flex-col items-center justify-between rounded-2xl p-4 lg:order-2 lg:col-span-5">
-          <div class="flex w-full items-center justify-between gap-2">
-            <span class="text-xs font-bold uppercase tracking-wider text-purple-300/80">Колесо апгрейда</span>
-            <label class="flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-purple-500/20 bg-purple-950/30 px-2.5 text-zinc-300 select-none">
-              <input id="toggle-turbo" type="checkbox" class="h-3.5 w-3.5 accent-purple-500" />
-              <span class="text-[11px] font-semibold">Турбо ⚡</span>
-            </label>
-          </div>
+      <!-- SUBVIEW 1: UPGRADE -->
+      <div id="subview-upgrade" class="space-y-4">
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
 
-          <div id="wheel-wrapper" class="wheel-container relative my-3 flex h-64 w-64 items-center justify-center">
-            <canvas id="wheel-canvas" width="520" height="520" class="h-full w-full"></canvas>
-            <div class="pointer-events-none absolute flex h-32 w-32 flex-col items-center justify-center rounded-full border border-fuchsia-400/30 bg-gradient-to-b from-[#130d22]/95 to-[#07050c]/95 text-center shadow-[0_0_32px_rgba(168,85,247,0.25),inset_0_1px_12px_rgba(236,72,153,0.18)] backdrop-blur-md">
-              <span id="wheel-status-label" class="text-[10px] font-bold uppercase tracking-widest text-zinc-400">Шанс</span>
-              <span id="wheel-chance" class="font-mono-num mt-0.5 text-2xl font-extrabold tracking-tight text-white">47.50%</span>
-              <span id="wheel-mult-badge" class="font-mono-num mt-1 rounded-full border border-fuchsia-400/35 bg-gradient-to-r from-purple-500/25 to-pink-500/25 px-2.5 py-0.5 text-[11px] font-bold text-fuchsia-200">×2.00</span>
-            </div>
-          </div>
-
-          <button id="btn-upgrade" type="button" class="upup-btn flex h-12 w-full items-center justify-center gap-2 rounded-xl text-sm uppercase tracking-wider">
-            <i data-lucide="zap" class="h-4 w-4"></i>
-            <span>Апгрейднуть</span>
-          </button>
-        </div>
-
-        <!-- Bet Controls -->
-        <div class="cyber-card order-2 flex flex-col justify-between rounded-2xl p-4 lg:order-1 lg:col-span-3">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-bold uppercase tracking-wider text-purple-300/80">Ваша ставка</span>
-              <span id="avail-balance" class="font-mono-num text-xs font-bold text-zinc-300">⭐ 0</span>
+          <!-- Wheel -->
+          <div class="cyber-card order-1 flex flex-col items-center justify-between rounded-2xl p-4 lg:order-2 lg:col-span-5">
+            <div class="flex w-full items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-purple-300/80">Колесо апгрейда</span>
+              <label class="flex h-7 cursor-pointer items-center gap-1.5 rounded-lg border border-purple-500/20 bg-purple-950/30 px-2.5 text-zinc-300 select-none">
+                <input id="toggle-turbo" type="checkbox" class="h-3.5 w-3.5 accent-purple-500" />
+                <span class="text-[11px] font-semibold">Турбо ⚡</span>
+              </label>
             </div>
 
-            <div class="relative">
-              <input id="bet-input" type="number" min="10" step="1" value="10"
-                class="font-mono-num h-12 w-full rounded-xl border border-purple-500/25 bg-[#08060d] pl-3.5 pr-24 text-lg font-extrabold text-white outline-none focus:border-purple-400 transition" />
-              <span id="bet-curr-label" class="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg border border-purple-500/20 bg-purple-500/10 px-2 py-1 text-[11px] font-bold text-purple-300 whitespace-nowrap">⭐ STARS</span>
-            </div>
-
-            <div class="grid grid-cols-4 gap-2">
-              <button type="button" data-pct="0.1" class="pct-btn flex h-9 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-xs font-bold text-zinc-300 hover:border-purple-400/40 hover:text-white transition">10%</button>
-              <button type="button" data-pct="0.25" class="pct-btn flex h-9 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-xs font-bold text-zinc-300 hover:border-purple-400/40 hover:text-white transition">25%</button>
-              <button type="button" data-pct="0.5" class="pct-btn flex h-9 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-xs font-bold text-zinc-300 hover:border-purple-400/40 hover:text-white transition">50%</button>
-              <button type="button" data-pct="1" class="pct-btn flex h-9 items-center justify-center rounded-lg border border-purple-500/30 bg-purple-500/15 text-xs font-bold text-purple-300 hover:bg-purple-500/25 transition">MAX</button>
-            </div>
-          </div>
-
-          <div class="mt-4 flex items-center justify-between rounded-xl border border-white/5 bg-black/40 px-3 py-2.5 text-xs">
-            <span id="min-bet-label" class="text-zinc-400">Мин: 10 ⭐</span>
-            <span id="bet-equiv" class="font-mono-num font-semibold text-zinc-200">≈ 0.10 💎</span>
-          </div>
-        </div>
-
-        <!-- Multiplier Controls -->
-        <div class="cyber-card order-3 flex flex-col justify-between rounded-2xl p-4 lg:col-span-4">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold uppercase tracking-wider text-purple-300/80">Множитель</span>
-              <span id="slider-mult-val" class="font-mono-num text-sm font-extrabold text-fuchsia-400">×2.00</span>
-            </div>
-
-            <div class="grid grid-cols-3 gap-2">
-              <button type="button" data-mult="1.5" class="mult-btn flex h-10 items-center justify-center rounded-xl border border-white/10 bg-[#08060d] text-xs font-extrabold text-zinc-300 transition">×1.5</button>
-              <button type="button" data-mult="2" class="mult-btn flex h-10 items-center justify-center rounded-xl border border-purple-500 bg-purple-500/20 text-xs font-extrabold text-white transition">×2</button>
-              <button type="button" data-mult="3" class="mult-btn flex h-10 items-center justify-center rounded-xl border border-white/10 bg-[#08060d] text-xs font-extrabold text-zinc-300 transition">×3</button>
-              <button type="button" data-mult="5" class="mult-btn flex h-10 items-center justify-center rounded-xl border border-white/10 bg-[#08060d] text-xs font-extrabold text-zinc-300 transition">×5</button>
-              <button type="button" data-mult="10" class="mult-btn flex h-10 items-center justify-center rounded-xl border border-white/10 bg-[#08060d] text-xs font-extrabold text-zinc-300 transition">×10</button>
-              <button type="button" data-mult="20" class="mult-btn flex h-10 items-center justify-center rounded-xl border border-white/10 bg-[#08060d] text-xs font-extrabold text-zinc-300 transition">×20</button>
-            </div>
-
-            <div class="rounded-xl border border-white/5 bg-black/40 p-3">
-              <div class="mb-2 flex items-center justify-between text-[11px] text-zinc-400">
-                <span>×1.20</span>
-                <span>Точная настройка</span>
-                <span>×25.00</span>
+            <div id="wheel-wrapper" class="wheel-container relative my-3 flex h-64 w-64 items-center justify-center">
+              <canvas id="wheel-canvas" width="520" height="520" class="h-full w-full"></canvas>
+              <div class="pointer-events-none absolute flex h-32 w-32 flex-col items-center justify-center rounded-full border border-fuchsia-400/30 bg-gradient-to-b from-[#130d22]/95 to-[#07050c]/95 text-center shadow-[0_0_32px_rgba(168,85,247,0.25),inset_0_1px_12px_rgba(236,72,153,0.18)] backdrop-blur-md">
+                <span id="wheel-status-label" class="text-[10px] font-bold uppercase tracking-widest text-zinc-400">Шанс</span>
+                <span id="wheel-chance" class="font-mono-num mt-0.5 text-2xl font-extrabold tracking-tight text-white">47.50%</span>
+                <span id="wheel-mult-badge" class="font-mono-num mt-1 rounded-full border border-fuchsia-400/35 bg-gradient-to-r from-purple-500/25 to-pink-500/25 px-2.5 py-0.5 text-[11px] font-bold text-fuchsia-200">×2.00</span>
               </div>
-              <input id="mult-slider" type="range" min="1.2" max="25" step="0.1" value="2" class="w-full" />
+            </div>
+
+            <button id="btn-upgrade" type="button" class="upup-btn flex h-12 w-full items-center justify-center gap-2 rounded-xl text-sm uppercase tracking-wider">
+              <i data-lucide="zap" class="h-4 w-4"></i>
+              <span>Апгрейднуть</span>
+            </button>
+          </div>
+
+          <!-- Bet Controls -->
+          <div class="cyber-card order-2 flex flex-col justify-between rounded-2xl p-4 lg:order-1 lg:col-span-3">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-purple-300/80">Ваша ставка</span>
+                <span id="avail-balance" class="font-mono-num text-xs font-bold text-zinc-300">⭐ 0</span>
+              </div>
+
+              <div class="relative">
+                <input id="bet-input" type="number" min="10" step="1" value="10"
+                  class="font-mono-num h-12 w-full rounded-xl border border-purple-500/25 bg-[#08060d] pl-3.5 pr-24 text-lg font-extrabold text-white outline-none focus:border-purple-400 transition" />
+                <span id="bet-curr-label" class="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg border border-purple-500/20 bg-purple-500/10 px-2 py-1 text-[11px] font-bold text-purple-300 whitespace-nowrap">⭐ STARS</span>
+              </div>
+
+              <div class="grid grid-cols-4 gap-2">
+                <button type="button" data-pct="0.1" class="pct-btn flex h-9 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-xs font-bold text-zinc-300 hover:border-purple-400/40 hover:text-white transition">10%</button>
+                <button type="button" data-pct="0.25" class="pct-btn flex h-9 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-xs font-bold text-zinc-300 hover:border-purple-400/40 hover:text-white transition">25%</button>
+                <button type="button" data-pct="0.5" class="pct-btn flex h-9 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-xs font-bold text-zinc-300 hover:border-purple-400/40 hover:text-white transition">50%</button>
+                <button type="button" data-pct="1" class="pct-btn flex h-9 items-center justify-center rounded-lg border border-purple-500/30 bg-purple-500/15 text-xs font-bold text-purple-300 hover:bg-purple-500/25 transition">MAX</button>
+              </div>
+            </div>
+
+            <div class="mt-4 flex items-center justify-between rounded-xl border border-white/5 bg-black/40 px-3 py-2.5 text-xs">
+              <span id="min-bet-label" class="text-zinc-400">Мин: 10 ⭐</span>
+              <span id="bet-equiv" class="font-mono-num font-semibold text-zinc-200">≈ 0.10 💎</span>
             </div>
           </div>
 
-          <div class="mt-4 flex items-center justify-between rounded-xl border border-purple-500/20 bg-gradient-to-r from-purple-950/35 to-fuchsia-950/35 px-3.5 py-2.5">
-            <span class="text-xs text-zinc-300">Возможный выигрыш:</span>
-            <span id="potential-win" class="font-mono-num text-sm font-extrabold text-fuchsia-300">⭐ 20</span>
+          <!-- Multiplier Controls -->
+          <div class="cyber-card order-3 flex flex-col justify-between rounded-2xl p-4 lg:col-span-4">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-purple-300/80">Множитель</span>
+                <span id="slider-mult-val" class="font-mono-num text-sm font-extrabold text-fuchsia-400">×2.00</span>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2">
+                <button type="button" data-mult="1.5" class="mult-btn flex h-10 items-center justify-center rounded-xl border border-white/10 bg-[#08060d] text-xs font-extrabold text-zinc-300 transition">×1.5</button>
+                <button type="button" data-mult="2" class="mult-btn flex h-10 items-center justify-center rounded-xl border border-purple-500 bg-purple-500/20 text-xs font-extrabold text-white transition">×2</button>
+                <button type="button" data-mult="3" class="mult-btn flex h-10 items-center justify-center rounded-xl border border-white/10 bg-[#08060d] text-xs font-extrabold text-zinc-300 transition">×3</button>
+                <button type="button" data-mult="5" class="mult-btn flex h-10 items-center justify-center rounded-xl border border-white/10 bg-[#08060d] text-xs font-extrabold text-zinc-300 transition">×5</button>
+                <button type="button" data-mult="10" class="mult-btn flex h-10 items-center justify-center rounded-xl border border-white/10 bg-[#08060d] text-xs font-extrabold text-zinc-300 transition">×10</button>
+                <button type="button" data-mult="20" class="mult-btn flex h-10 items-center justify-center rounded-xl border border-white/10 bg-[#08060d] text-xs font-extrabold text-zinc-300 transition">×20</button>
+              </div>
+
+              <div class="rounded-xl border border-white/5 bg-black/40 p-3">
+                <div class="mb-2 flex items-center justify-between text-[11px] text-zinc-400">
+                  <span>×1.20</span>
+                  <span>Точная настройка</span>
+                  <span>×25.00</span>
+                </div>
+                <input id="mult-slider" type="range" min="1.2" max="25" step="0.1" value="2" class="w-full" />
+              </div>
+            </div>
+
+            <div class="mt-4 flex items-center justify-between rounded-xl border border-purple-500/20 bg-gradient-to-r from-purple-950/35 to-fuchsia-950/35 px-3.5 py-2.5">
+              <span class="text-xs text-zinc-300">Возможный выигрыш:</span>
+              <span id="potential-win" class="font-mono-num text-sm font-extrabold text-fuchsia-300">⭐ 20</span>
+            </div>
           </div>
         </div>
-      </div>
 
-      <!-- Recent Live Strip -->
-      <div class="cyber-card rounded-2xl p-3.5">
-        <div class="mb-2.5 flex items-center justify-between">
-          <div class="flex items-center gap-2">
-            <span class="h-2 w-2 rounded-full bg-fuchsia-400 animate-pulse"></span>
-            <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-300">Лента спинов</h2>
-          </div>
-          <button id="btn-goto-stats" type="button" class="text-xs font-bold text-purple-400 hover:text-purple-300">История →</button>
-        </div>
-        <div id="recent-strip" class="flex gap-2 overflow-x-auto pb-1"></div>
-      </div>
-    </section>
-
-    <!-- ==================== TAB 2: ARENA ==================== -->
-    <section id="view-arena" class="hidden space-y-4">
-      <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
-        <div class="cyber-card flex flex-col items-center justify-between rounded-2xl p-4 lg:col-span-6">
-          <div class="flex w-full items-center justify-between gap-2">
+        <!-- Recent Live Strip -->
+        <div class="cyber-card rounded-2xl p-3.5">
+          <div class="mb-2.5 flex items-center justify-between">
             <div class="flex items-center gap-2">
-              <span class="h-2.5 w-2.5 rounded-full bg-fuchsia-400 animate-pulse"></span>
-              <span class="text-xs font-bold uppercase tracking-wider text-purple-300">Арена · Раунд #<span id="arena-round-num">1</span></span>
+              <span class="h-2 w-2 rounded-full bg-fuchsia-400 animate-pulse"></span>
+              <h2 class="text-xs font-bold uppercase tracking-wider text-zinc-300">Лента спинов</h2>
             </div>
-            <span id="arena-timer-badge" class="font-mono-num rounded-lg border border-fuchsia-400/30 bg-fuchsia-500/15 px-2.5 py-1 text-xs font-extrabold text-fuchsia-200">Ждём 2 игроков</span>
+            <button id="btn-goto-stats" type="button" class="text-xs font-bold text-purple-400 hover:text-purple-300">История →</button>
+          </div>
+          <div id="recent-strip" class="flex gap-2 overflow-x-auto pb-1"></div>
+        </div>
+      </div>
+
+      <!-- SUBVIEW 2: ARENA -->
+      <div id="subview-arena" class="hidden space-y-4">
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <div class="cyber-card flex flex-col items-center justify-between rounded-2xl p-4 lg:col-span-6">
+            <div class="flex w-full items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="h-2.5 w-2.5 rounded-full bg-fuchsia-400 animate-pulse"></span>
+                <span class="text-xs font-bold uppercase tracking-wider text-purple-300">Арена · Раунд #<span id="arena-round-num">1</span></span>
+              </div>
+              <span id="arena-timer-badge" class="font-mono-num rounded-lg border border-fuchsia-400/30 bg-fuchsia-500/15 px-2.5 py-1 text-xs font-extrabold text-fuchsia-200">Ждём 2 игроков</span>
+            </div>
+
+            <div class="relative my-3 flex h-72 w-72 items-center justify-center sm:h-80 sm:w-80">
+              <canvas id="arena-wheel-canvas" width="600" height="600" class="h-full w-full"></canvas>
+              <div class="pointer-events-none absolute flex h-32 w-32 flex-col items-center justify-center rounded-full border-2 border-fuchsia-400/40 bg-gradient-to-b from-[#160f29]/95 to-[#07050d]/95 text-center shadow-[0_0_36px_rgba(192,38,211,0.35),inset_0_1px_12px_rgba(255,255,255,0.12)] backdrop-blur-md">
+                <span id="arena-hub-label" class="text-[9px] font-bold uppercase tracking-widest text-zinc-400">Общий банк</span>
+                <span id="arena-bank-stars" class="font-mono-num mt-0.5 text-xl font-extrabold text-white">⭐ 0</span>
+                <span id="arena-my-chance" class="font-mono-num mt-1 rounded-full border border-purple-400/30 bg-purple-500/20 px-2 py-0.5 text-[10px] font-bold text-fuchsia-200">Шанс: 0%</span>
+              </div>
+            </div>
+
+            <div class="w-full text-center text-[11px] text-zinc-400">
+              Победитель забирает <b class="text-fuchsia-300">90% банка</b> (10% комиссия платформы)
+            </div>
           </div>
 
-          <div class="relative my-3 flex h-72 w-72 items-center justify-center sm:h-80 sm:w-80">
-            <canvas id="arena-wheel-canvas" width="600" height="600" class="h-full w-full"></canvas>
-            <div class="pointer-events-none absolute flex h-32 w-32 flex-col items-center justify-center rounded-full border-2 border-fuchsia-400/40 bg-gradient-to-b from-[#160f29]/95 to-[#07050d]/95 text-center shadow-[0_0_36px_rgba(192,38,211,0.35),inset_0_1px_12px_rgba(255,255,255,0.12)] backdrop-blur-md">
-              <span id="arena-hub-label" class="text-[9px] font-bold uppercase tracking-widest text-zinc-400">Общий банк</span>
-              <span id="arena-bank-stars" class="font-mono-num mt-0.5 text-xl font-extrabold text-white">⭐ 0</span>
-              <span id="arena-my-chance" class="font-mono-num mt-1 rounded-full border border-purple-400/30 bg-purple-500/20 px-2 py-0.5 text-[10px] font-bold text-fuchsia-200">Шанс: 0%</span>
-            </div>
-          </div>
+          <div class="cyber-card flex flex-col justify-between rounded-2xl p-4 lg:col-span-6">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-bold uppercase tracking-wider text-purple-300/80">Сделать ставку</span>
+                <span class="text-xs font-bold text-zinc-400">Мин: 10 ⭐ / 0.1 💎</span>
+              </div>
 
-          <div class="w-full text-center text-[11px] text-zinc-400">
-            Победитель забирает <b class="text-fuchsia-300">90% банка</b> (10% комиссия платформы)
+              <div class="flex gap-2">
+                <input id="arena-bet-input" type="number" min="10" step="1" value="10"
+                  class="font-mono-num h-11 min-w-0 flex-1 rounded-xl border border-purple-500/25 bg-[#08060d] px-3.5 text-base font-extrabold text-white outline-none focus:border-purple-400" />
+                <button id="btn-arena-join" type="button" class="upup-btn flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-5 text-xs uppercase tracking-wider">
+                  <i data-lucide="swords" class="h-4 w-4"></i>
+                  <span>Влететь</span>
+                </button>
+                <button id="btn-arena-leave" type="button" class="hidden h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3.5 text-xs font-bold uppercase tracking-wider text-rose-300 hover:bg-rose-500/25 transition">
+                  <i data-lucide="undo-2" class="h-4 w-4"></i>
+                  <span>Забрать</span>
+                </button>
+              </div>
+
+              <div id="arena-quick-row" class="grid grid-cols-4 gap-2"></div>
+
+              <div class="pt-1">
+                <div class="mb-2 flex items-center justify-between text-xs">
+                  <span class="font-bold text-zinc-300">Участники раунда</span>
+                  <span id="arena-players-count" class="font-mono-num text-zinc-400">0 игроков</span>
+                </div>
+                <div id="arena-players-list" class="max-h-52 space-y-2 overflow-y-auto pr-1"></div>
+              </div>
+            </div>
           </div>
         </div>
+      </div>
 
-        <div class="cyber-card flex flex-col justify-between rounded-2xl p-4 lg:col-span-6">
-          <div class="space-y-3">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-bold uppercase tracking-wider text-purple-300/80">Сделать ставку</span>
-              <span class="text-xs font-bold text-zinc-400">Мин: 10 ⭐ / 0.1 💎</span>
-            </div>
-
-            <div class="flex gap-2">
-              <input id="arena-bet-input" type="number" min="10" step="1" value="10"
-                class="font-mono-num h-11 min-w-0 flex-1 rounded-xl border border-purple-500/25 bg-[#08060d] px-3.5 text-base font-extrabold text-white outline-none focus:border-purple-400" />
-              <button id="btn-arena-join" type="button" class="upup-btn flex h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl px-5 text-xs uppercase tracking-wider">
-                <i data-lucide="swords" class="h-4 w-4"></i>
-                <span>Влететь</span>
-              </button>
-              <button id="btn-arena-leave" type="button" class="hidden h-11 shrink-0 items-center justify-center gap-1.5 rounded-xl border border-rose-500/40 bg-rose-500/15 px-3.5 text-xs font-bold uppercase tracking-wider text-rose-300 hover:bg-rose-500/25 transition">
-                <i data-lucide="undo-2" class="h-4 w-4"></i>
-                <span>Забрать</span>
-              </button>
-            </div>
-
-            <div id="arena-quick-row" class="grid grid-cols-4 gap-2"></div>
-
-            <div class="pt-1">
-              <div class="mb-2 flex items-center justify-between text-xs">
-                <span class="font-bold text-zinc-300">Участники раунда</span>
-                <span id="arena-players-count" class="font-mono-num text-zinc-400">0 игроков</span>
+      <!-- SUBVIEW 3: MINES -->
+      <div id="subview-mines" class="hidden space-y-4">
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
+          <!-- Mines Board -->
+          <div class="cyber-card order-1 flex flex-col items-center justify-between rounded-2xl p-4 lg:order-2 lg:col-span-7">
+            <div class="mb-3 flex w-full items-center justify-between gap-2">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-purple-300/80">Поле 5×5</span>
+                <span id="mines-status-badge" class="rounded-lg border border-purple-500/25 bg-purple-500/15 px-2 py-0.5 text-[10px] font-bold text-purple-200">Ожидание ставки</span>
               </div>
-              <div id="arena-players-list" class="max-h-52 space-y-2 overflow-y-auto pr-1"></div>
+              <div class="flex items-center gap-2 text-xs">
+                <span class="text-zinc-400">Кэф:</span>
+                <span id="mines-current-mult" class="font-mono-num rounded-lg border border-fuchsia-400/35 bg-fuchsia-500/20 px-2 py-0.5 font-extrabold text-fuchsia-200">×1.00</span>
+              </div>
+            </div>
+
+            <div id="mines-grid" class="grid w-full max-w-[330px] grid-cols-5 gap-2"></div>
+
+            <div class="mt-3 flex w-full items-center justify-between rounded-xl border border-white/5 bg-black/40 px-3 py-2 text-[11px]">
+              <span class="text-zinc-400">Следующий шаг: <b id="mines-next-mult" class="font-mono-num text-purple-300">×1.13</b></span>
+              <span class="text-zinc-400">Осталось кристаллов: <b id="mines-gems-left" class="font-mono-num text-emerald-300">22</b></span>
+            </div>
+          </div>
+
+          <!-- Mines Controls -->
+          <div class="cyber-card order-2 flex flex-col justify-between rounded-2xl p-4 lg:order-1 lg:col-span-5">
+            <div class="space-y-3">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-xs font-bold uppercase tracking-wider text-purple-300/80">Ставка в Мины</span>
+                <span id="mines-avail-balance" class="font-mono-num text-xs font-bold text-zinc-300">⭐ 0</span>
+              </div>
+
+              <div class="relative">
+                <input id="mines-bet-input" type="number" min="10" step="1" value="10"
+                  class="font-mono-num h-11 w-full rounded-xl border border-purple-500/25 bg-[#08060d] pl-3.5 pr-24 text-base font-extrabold text-white outline-none focus:border-purple-400 transition" />
+                <span id="mines-curr-label" class="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-lg border border-purple-500/20 bg-purple-500/10 px-2 py-1 text-[11px] font-bold text-purple-300 whitespace-nowrap">⭐ STARS</span>
+              </div>
+
+              <div class="grid grid-cols-4 gap-2">
+                <button type="button" data-mines-pct="0.1" class="mines-pct-btn flex h-8 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-xs font-bold text-zinc-300 hover:text-white transition">10%</button>
+                <button type="button" data-mines-pct="0.25" class="mines-pct-btn flex h-8 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-xs font-bold text-zinc-300 hover:text-white transition">25%</button>
+                <button type="button" data-mines-pct="0.5" class="mines-pct-btn flex h-8 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-xs font-bold text-zinc-300 hover:text-white transition">50%</button>
+                <button type="button" data-mines-pct="1" class="mines-pct-btn flex h-8 items-center justify-center rounded-lg border border-purple-500/30 bg-purple-500/15 text-xs font-bold text-purple-300 hover:bg-purple-500/25 transition">MAX</button>
+              </div>
+
+              <div>
+                <div class="mb-1.5 flex items-center justify-between">
+                  <span class="text-xs font-bold uppercase tracking-wider text-purple-300/80">Количество мин</span>
+                  <span id="mines-count-label" class="font-mono-num text-xs font-extrabold text-fuchsia-300">💣 3 мины</span>
+                </div>
+                <div class="grid grid-cols-5 gap-1.5">
+                  <button type="button" data-mines-cnt="3" class="mines-cnt-btn flex h-9 items-center justify-center rounded-xl border border-pink-400 bg-gradient-to-r from-purple-500/30 to-pink-500/25 text-xs font-extrabold text-white transition">3</button>
+                  <button type="button" data-mines-cnt="5" class="mines-cnt-btn flex h-9 items-center justify-center rounded-xl border border-white/10 bg-[#08060d] text-xs font-extrabold text-zinc-300 transition">5</button>
+                  <button type="button" data-mines-cnt="10" class="mines-cnt-btn flex h-9 items-center justify-center rounded-xl border border-white/10 bg-[#08060d] text-xs font-extrabold text-zinc-300 transition">10</button>
+                  <button type="button" data-mines-cnt="15" class="mines-cnt-btn flex h-9 items-center justify-center rounded-xl border border-white/10 bg-[#08060d] text-xs font-extrabold text-zinc-300 transition">15</button>
+                  <button type="button" data-mines-cnt="24" class="mines-cnt-btn flex h-9 items-center justify-center rounded-xl border border-white/10 bg-[#08060d] text-xs font-extrabold text-zinc-300 transition">24</button>
+                </div>
+              </div>
+            </div>
+
+            <div class="mt-4 space-y-2.5">
+              <div class="flex items-center justify-between rounded-xl border border-purple-500/20 bg-gradient-to-r from-purple-950/35 to-fuchsia-950/35 px-3.5 py-2.5">
+                <span class="text-xs text-zinc-300">Текущий выигрыш:</span>
+                <span id="mines-win-val" class="font-mono-num text-sm font-extrabold text-fuchsia-300">⭐ 0</span>
+              </div>
+
+              <button id="btn-mines-start" type="button" class="upup-btn flex h-12 w-full items-center justify-center gap-2 rounded-xl text-sm uppercase tracking-wider">
+                <i data-lucide="play" class="h-4 w-4"></i>
+                <span>Начать игру</span>
+              </button>
+
+              <button id="btn-mines-cashout" type="button" class="hidden h-12 w-full items-center justify-center gap-2 rounded-xl border border-emerald-400/50 bg-gradient-to-r from-emerald-600 to-teal-500 text-sm font-extrabold uppercase tracking-wider text-white shadow-lg shadow-emerald-500/30 transition">
+                <i data-lucide="coins" class="h-4 w-4"></i>
+                <span id="mines-cashout-text">Забрать выигрыш</span>
+              </button>
             </div>
           </div>
         </div>
@@ -395,12 +494,16 @@
             </div>
           </div>
 
-          <div class="w-full rounded-xl border border-purple-500/25 bg-purple-950/25 p-3 sm:w-auto sm:min-w-[230px]">
+          <div class="w-full rounded-xl border border-purple-500/25 bg-purple-950/25 p-3 sm:w-auto sm:min-w-[240px]">
             <div class="flex items-center justify-between text-[11px]">
               <span class="font-bold text-purple-200">Реферальная программа</span>
               <span class="rounded bg-fuchsia-500/20 px-1.5 py-0.5 font-mono-num font-bold text-fuchsia-300">+1 ⭐</span>
             </div>
-            <p class="mt-1 text-[10px] text-zinc-400">За каждого друга с Telegram Premium или NFT</p>
+            <p class="mt-1 text-[10px] text-zinc-400">Только за друзей с <b>Telegram Premium</b></p>
+            <div class="mt-1.5 flex items-center justify-between text-[10px] text-zinc-300">
+              <span>Приглашено Premium:</span>
+              <span id="ref-premium-stats" class="font-mono-num font-bold text-fuchsia-300">0 (0 ⭐)</span>
+            </div>
             <button id="btn-copy-ref" type="button" class="upup-btn mt-2 flex h-8 w-full items-center justify-center gap-1.5 rounded-lg text-[11px]">
               <i data-lucide="copy" class="h-3.5 w-3.5"></i>
               <span>Скопировать ссылку</span>
@@ -521,16 +624,12 @@
 
   </main>
 
-  <!-- Bottom Telegram Navigation Bar (6 Tabs) -->
-  <nav class="fixed bottom-0 left-0 right-0 z-40 border-t border-purple-500/20 bg-[#08060e]/95 px-1.5 py-2 backdrop-blur-xl">
-    <div class="mx-auto grid max-w-xl grid-cols-6 gap-1">
-      <button id="nav-upgrade" type="button" class="flex h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold transition">
-        <i data-lucide="zap" class="h-4 w-4"></i>
-        <span>Апгрейд</span>
-      </button>
-      <button id="nav-arena" type="button" class="flex h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold transition">
-        <i data-lucide="swords" class="h-4 w-4"></i>
-        <span>Арена</span>
+  <!-- Bottom Telegram Navigation Bar (5 Tabs) -->
+  <nav class="fixed bottom-0 left-0 right-0 z-40 border-t border-purple-500/20 bg-[#08060e]/95 px-2 py-2 backdrop-blur-xl">
+    <div class="mx-auto grid max-w-xl grid-cols-5 gap-1.5">
+      <button id="nav-games" type="button" class="flex h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold transition">
+        <i data-lucide="gamepad-2" class="h-4 w-4"></i>
+        <span>Игры</span>
       </button>
       <button id="nav-tasks" type="button" class="flex h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold transition">
         <i data-lucide="gift" class="h-4 w-4"></i>
@@ -656,8 +755,9 @@
       const STAR_TO_GRAM = 0.01;
       const MIN_STARS = 10;
       const MIN_GRAMS = 0.1;
-      const STORAGE_KEY = 'upup_tma_prod_v12';
+      const STORAGE_KEY = 'upup_tma_prod_v13';
       const LEGACY_STORAGE_KEYS = [
+        'upup_tma_prod_v12',
         'upup_tma_prod_v11',
         'upup_tma_prod_v10',
         'upup_tma_prod_v9',
@@ -687,8 +787,16 @@
         return await res.json();
       }
 
-      // Гарантируем наличие нужных таблиц и колонок в Neon
+      function escapeHtml(str) {
+        return String(str || '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;');
+      }
+
+      let schemaReady = false;
       async function ensureSchema() {
+        if (schemaReady) return;
         const ddl = [
           `CREATE TABLE IF NOT EXISTS users (
             id BIGINT PRIMARY KEY,
@@ -701,6 +809,8 @@
             deposited_grams NUMERIC DEFAULT 0,
             pending_stars NUMERIC DEFAULT 0,
             pending_grams NUMERIC DEFAULT 0,
+            ref_by BIGINT DEFAULT NULL,
+            ref_premium_count INTEGER DEFAULT 0,
             history_json JSONB DEFAULT '[]'::jsonb
           )`,
           `ALTER TABLE users ADD COLUMN IF NOT EXISTS deposited_stars NUMERIC DEFAULT 0`,
@@ -708,6 +818,8 @@
           `ALTER TABLE users ADD COLUMN IF NOT EXISTS pending_stars NUMERIC DEFAULT 0`,
           `ALTER TABLE users ADD COLUMN IF NOT EXISTS pending_grams NUMERIC DEFAULT 0`,
           `ALTER TABLE users ADD COLUMN IF NOT EXISTS is_premium BOOLEAN DEFAULT FALSE`,
+          `ALTER TABLE users ADD COLUMN IF NOT EXISTS ref_by BIGINT DEFAULT NULL`,
+          `ALTER TABLE users ADD COLUMN IF NOT EXISTS ref_premium_count INTEGER DEFAULT 0`,
           `ALTER TABLE users ADD COLUMN IF NOT EXISTS history_json JSONB DEFAULT '[]'::jsonb`,
           `CREATE TABLE IF NOT EXISTS transactions (
             id TEXT PRIMARY KEY,
@@ -720,11 +832,47 @@
             created_at TIMESTAMPTZ DEFAULT NOW()
           )`,
           `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS target TEXT DEFAULT ''`,
-          `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'pending'`
+          `ALTER TABLE transactions ADD COLUMN IF NOT EXISTS status TEXT DEFAULT 'pending'`,
+          `CREATE TABLE IF NOT EXISTS referrals (
+            referred_id BIGINT PRIMARY KEY,
+            referrer_id BIGINT NOT NULL,
+            is_premium BOOLEAN DEFAULT FALSE,
+            reward_paid BOOLEAN DEFAULT FALSE,
+            created_at TIMESTAMPTZ DEFAULT NOW()
+          )`,
+          `CREATE TABLE IF NOT EXISTS tasks (
+            id SERIAL PRIMARY KEY,
+            title TEXT NOT NULL,
+            description TEXT DEFAULT '',
+            channel_username TEXT NOT NULL,
+            channel_url TEXT NOT NULL,
+            reward NUMERIC NOT NULL,
+            currency TEXT DEFAULT 'stars',
+            is_active BOOLEAN DEFAULT TRUE
+          )`,
+          `CREATE TABLE IF NOT EXISTS user_tasks (
+            user_id BIGINT NOT NULL,
+            task_id INTEGER NOT NULL,
+            PRIMARY KEY (user_id, task_id)
+          )`,
+          `CREATE TABLE IF NOT EXISTS promocodes (
+            code TEXT PRIMARY KEY,
+            reward NUMERIC NOT NULL,
+            currency TEXT DEFAULT 'stars',
+            max_uses INTEGER DEFAULT 0,
+            used_count INTEGER DEFAULT 0,
+            is_active BOOLEAN DEFAULT TRUE
+          )`,
+          `CREATE TABLE IF NOT EXISTS promo_activations (
+            user_id BIGINT NOT NULL,
+            code TEXT NOT NULL,
+            PRIMARY KEY (user_id, code)
+          )`
         ];
         for (const sql of ddl) {
           try { await queryDB(sql); } catch (e) { console.warn('DDL skip:', e.message); }
         }
+        schemaReady = true;
       }
 
       const DEFAULT_STATE = {
@@ -737,6 +885,7 @@
         balances: { stars: 0, grams: 0 },
         deposited: { stars: 0, grams: 0 },
         pendingWithdraw: { stars: 0, grams: 0 },
+        refPremiumCount: 0,
         completedTasks: [],
         usedPromos: [],
         history: []
@@ -745,7 +894,8 @@
       let adminTasks = [];
       let topBoard = [];
       let state = loadState();
-      let activeTab = 'upgrade';
+      let activeTab = 'games';
+      let activeGame = 'upgrade';
       let statCurrencyFilter = 'all';
       let statResultFilter = 'all';
       let isSpinning = false;
@@ -795,7 +945,7 @@
             imgEl.classList.remove('hidden');
             fallbackEl.classList.add('hidden');
           }
-          envEl.textContent = 'Аккаунт подключён';
+          envEl.textContent = user.is_premium ? 'Аккаунт подключён · Premium' : 'Аккаунт подключён';
         } else {
           fullNameEl.textContent = 'Telegram Guest';
           userEl.textContent = '@guest';
@@ -805,7 +955,56 @@
         }
       }
 
-      async function syncUserFromNeon() {
+      // Начисление +1 ⭐ рефереру ТОЛЬКО если у приглашённого есть Telegram Premium
+      async function processStartReferral(uid, isPremium) {
+        if (!uid) return;
+        try {
+          const urlParams = new URLSearchParams(window.location.search);
+          const startParam = (tg && tg.initDataUnsafe && tg.initDataUnsafe.start_param)
+            || urlParams.get('tgWebAppStartParam')
+            || urlParams.get('start')
+            || '';
+
+          if (!startParam.startsWith('ref_')) return;
+          const referrerId = Number(startParam.replace('ref_', '').trim());
+          if (!referrerId || referrerId === uid) return;
+
+          const refCheck = await queryDB('SELECT * FROM referrals WHERE referred_id = $1', [uid]);
+          if (refCheck.rows.length > 0) {
+            // Если юзер пришёл ранее без Premium, а теперь купил Premium и зашёл снова — доначисляем 1 ⭐
+            const existingRef = refCheck.rows[0];
+            if (isPremium && !existingRef.reward_paid) {
+              await queryDB('UPDATE referrals SET is_premium = TRUE, reward_paid = TRUE WHERE referred_id = $1', [uid]);
+              await queryDB(
+                'UPDATE users SET stars = COALESCE(stars, 0) + 1, ref_premium_count = COALESCE(ref_premium_count, 0) + 1 WHERE id = $1',
+                [existingRef.referrer_id]
+              );
+            }
+            return;
+          }
+
+          const payReward = Boolean(isPremium);
+          await queryDB(
+            'INSERT INTO referrals (referred_id, referrer_id, is_premium, reward_paid) VALUES ($1, $2, $3, $4)',
+            [uid, referrerId, payReward, payReward]
+          );
+          await queryDB('UPDATE users SET ref_by = $1 WHERE id = $2 AND ref_by IS NULL', [referrerId, uid]);
+
+          if (payReward) {
+            await queryDB(
+              `INSERT INTO users (id, stars, ref_premium_count) VALUES ($1, 1, 1)
+               ON CONFLICT (id) DO UPDATE SET
+                 stars = COALESCE(users.stars, 0) + 1,
+                 ref_premium_count = COALESCE(users.ref_premium_count, 0) + 1`,
+              [referrerId]
+            );
+          }
+        } catch (e) {
+          console.warn('Referral sync skip:', e.message);
+        }
+      }
+
+      async function syncUserFromNeon(silent = false) {
         const uid = Number(tgUserObj.id);
         if (!uid) return;
         try {
@@ -832,7 +1031,12 @@
             );
           }
 
+          await processStartReferral(uid, isPremium);
+
+          // Перечитываем после возможного реф-бонуса
+          uRes = await queryDB('SELECT * FROM users WHERE id = $1', [uid]);
           const dbUser = uRes.rows[0];
+
           const dbStars = Number(dbUser.stars) || 0;
           const dbGrams = Number(dbUser.grams) || 0;
           let dbDepStars = Number(dbUser.deposited_stars) || 0;
@@ -862,12 +1066,16 @@
             await queryDB('UPDATE users SET history_json = $1::jsonb WHERE id = $2', [JSON.stringify(mergedHistory), uid]);
           }
 
-          state.balances.stars = dbStars;
-          state.balances.grams = dbGrams;
+          // Не перезаписываем баланс во время активной игры (спина или открытых мин)
+          if (!isSpinning && !minesGame.active) {
+            state.balances.stars = dbStars;
+            state.balances.grams = dbGrams;
+          }
           state.deposited.stars = dbDepStars;
           state.deposited.grams = dbDepGrams;
           state.pendingWithdraw.stars = Number(dbUser.pending_stars) || 0;
           state.pendingWithdraw.grams = Number(dbUser.pending_grams) || 0;
+          state.refPremiumCount = Number(dbUser.ref_premium_count) || 0;
           state.history = mergedHistory;
 
           try {
@@ -881,7 +1089,10 @@
 
           saveState();
           renderNavigationAndHeader();
-          renderUpgradePanel();
+          if (!silent) {
+            renderUpgradePanel();
+            renderMinesUI();
+          }
           if (activeTab === 'stats') renderStats();
         } catch (e) {
           console.error('syncUserFromNeon error:', e);
@@ -903,6 +1114,7 @@
 
       async function loadTasksAndTopFromNeon() {
         try {
+          await ensureSchema();
           const [tasksRes, topRes] = await Promise.all([
             queryDB('SELECT id, title, description, channel_username, channel_url, reward, currency FROM tasks WHERE is_active = TRUE ORDER BY id DESC'),
             queryDB(`
@@ -927,7 +1139,7 @@
                 COALESCE(tx.sum_dep, 0)
               ) > 0
               ORDER BY total_dep DESC
-              LIMIT 20
+              LIMIT 25
             `)
           ]);
 
@@ -947,37 +1159,15 @@
             isMe: Number(u.id) === Number(tgUserObj.id)
           }));
 
-          const myLocalDep = (Number(state.deposited.stars) || 0) + (Number(state.deposited.grams) || 0) * 100;
-          if (myLocalDep > 0 && Number(tgUserObj.id)) {
-            const existingMe = topBoard.find((item) => item.isMe);
-            if (existingMe) {
-              existingMe.depStars = Math.max(existingMe.depStars, myLocalDep);
-            } else {
-              topBoard.push({
-                name: tgUserObj.username ? `@${tgUserObj.username}` : (tgUserObj.first_name || `ID ${tgUserObj.id}`),
-                depStars: myLocalDep,
-                isMe: true
-              });
-            }
-            topBoard.sort((a, b) => b.depStars - a.depStars);
-          }
-
           if (activeTab === 'tasks') renderTasks();
           if (activeTab === 'top') renderTopDepositors();
         } catch (e) {
-          const myLocalDep = (Number(state.deposited.stars) || 0) + (Number(state.deposited.grams) || 0) * 100;
-          if (myLocalDep > 0) {
-            topBoard = [{
-              name: tgUserObj.username ? `@${tgUserObj.username}` : (tgUserObj.first_name || 'Вы'),
-              depStars: myLocalDep,
-              isMe: true
-            }];
-            if (activeTab === 'top') renderTopDepositors();
-          }
+          console.error('loadTasksAndTopFromNeon error:', e);
+          if (activeTab === 'tasks') renderTasks();
+          if (activeTab === 'top') renderTopDepositors();
         }
       }
 
-      // Миграция состояния со всех старых версий ключей localStorage
       function loadState() {
         try {
           let raw = localStorage.getItem(STORAGE_KEY);
@@ -1540,6 +1730,250 @@
         requestAnimationFrame(anim);
       }
 
+      // ==================== MINES MINI-GAME ====================
+      const minesGame = {
+        active: false,
+        finished: false,
+        bet: 10,
+        currency: 'stars',
+        minesCount: 3,
+        minesSet: new Set(),
+        revealed: new Set(),
+        explodedIdx: -1
+      };
+
+      function calcMinesMultiplier(minesCount, revealedCount) {
+        if (revealedCount <= 0) return 1.0;
+        let prob = 1.0;
+        for (let i = 0; i < revealedCount; i++) {
+          prob *= (25 - minesCount - i) / (25 - i);
+        }
+        const raw = (0.96 / prob);
+        return Math.max(1.01, +raw.toFixed(2));
+      }
+
+      function renderMinesUI() {
+        const curr = minesGame.active ? minesGame.currency : state.currency;
+        const icon = currIcon(curr);
+        const minBet = getMinBet(curr);
+        const betInp = document.getElementById('mines-bet-input');
+        if (!betInp) return;
+
+        betInp.step = curr === 'stars' ? '1' : '0.05';
+        betInp.min = String(minBet);
+        betInp.disabled = minesGame.active;
+
+        document.getElementById('mines-curr-label').textContent = curr === 'stars' ? '⭐ STARS' : '💎 GRAMS';
+        document.getElementById('mines-avail-balance').textContent = `${icon} ${formatVal(state.balances[curr], curr)}`;
+        document.getElementById('mines-count-label').textContent = `💣 ${minesGame.minesCount} ${minesGame.minesCount === 1 ? 'мина' : minesGame.minesCount < 5 ? 'мины' : 'мин'}`;
+
+        document.querySelectorAll('.mines-cnt-btn').forEach(btn => {
+          const cnt = Number(btn.dataset.minesCnt);
+          btn.disabled = minesGame.active;
+          btn.className = cnt === minesGame.minesCount
+            ? 'mines-cnt-btn flex h-9 items-center justify-center rounded-xl border border-pink-400 bg-gradient-to-r from-purple-500/30 to-pink-500/25 text-xs font-extrabold text-white transition'
+            : 'mines-cnt-btn flex h-9 items-center justify-center rounded-xl border border-white/10 bg-[#08060d] text-xs font-extrabold text-zinc-300 hover:border-purple-400/50 transition';
+        });
+
+        const curMult = calcMinesMultiplier(minesGame.minesCount, minesGame.revealed.size);
+        const nextMult = calcMinesMultiplier(minesGame.minesCount, minesGame.revealed.size + 1);
+        const baseBet = minesGame.active ? minesGame.bet : (Math.max(0, Number(betInp.value) || 0));
+        const curWin = minesGame.revealed.size > 0
+          ? (curr === 'stars' ? Math.round(baseBet * curMult) : +(baseBet * curMult).toFixed(2))
+          : 0;
+
+        document.getElementById('mines-current-mult').textContent = `×${curMult.toFixed(2)}`;
+        document.getElementById('mines-next-mult').textContent = `×${nextMult.toFixed(2)}`;
+        document.getElementById('mines-gems-left').textContent = Math.max(0, 25 - minesGame.minesCount - minesGame.revealed.size);
+        document.getElementById('mines-win-val').textContent = `${icon} ${formatVal(curWin, curr)}`;
+
+        const statusBadge = document.getElementById('mines-status-badge');
+        const startBtn = document.getElementById('btn-mines-start');
+        const cashoutBtn = document.getElementById('btn-mines-cashout');
+
+        if (minesGame.active) {
+          statusBadge.textContent = 'Идёт игра';
+          startBtn.classList.add('hidden');
+          cashoutBtn.classList.remove('hidden');
+          cashoutBtn.classList.add('flex');
+          cashoutBtn.disabled = minesGame.revealed.size === 0;
+          document.getElementById('mines-cashout-text').textContent = minesGame.revealed.size > 0
+            ? `Забрать ${formatVal(curWin, curr)} ${icon}`
+            : 'Откройте любую клетку';
+        } else {
+          statusBadge.textContent = minesGame.finished ? 'Раунд завершён' : 'Ожидание ставки';
+          cashoutBtn.classList.add('hidden');
+          cashoutBtn.classList.remove('flex');
+          startBtn.classList.remove('hidden');
+        }
+
+        const gridEl = document.getElementById('mines-grid');
+        let cellsHtml = '';
+        for (let i = 0; i < 25; i++) {
+          const isRev = minesGame.revealed.has(i);
+          const isMine = minesGame.minesSet.has(i);
+          const isExploded = minesGame.explodedIdx === i;
+
+          if (isRev) {
+            cellsHtml += `
+              <button type="button" disabled class="flex aspect-square items-center justify-center rounded-xl border border-emerald-400/50 bg-gradient-to-br from-emerald-500/25 to-teal-500/15 text-xl shadow-[0_0_14px_rgba(16,185,129,0.25)] transition">
+                💎
+              </button>`;
+          } else if (minesGame.finished && isMine) {
+            cellsHtml += `
+              <button type="button" disabled class="flex aspect-square items-center justify-center rounded-xl border ${isExploded ? 'border-rose-400 bg-rose-500/35 shadow-[0_0_18px_rgba(244,63,94,0.45)]' : 'border-rose-500/30 bg-rose-950/30 opacity-80'} text-xl transition">
+                💣
+              </button>`;
+          } else if (minesGame.finished) {
+            cellsHtml += `
+              <button type="button" disabled class="flex aspect-square items-center justify-center rounded-xl border border-white/10 bg-white/[0.03] text-base opacity-45">
+                💎
+              </button>`;
+          } else {
+            cellsHtml += `
+              <button type="button" data-mine-cell="${i}" class="mine-cell-btn flex aspect-square items-center justify-center rounded-xl border border-purple-500/25 bg-[#0c0816] text-sm font-bold text-purple-400/40 hover:border-fuchsia-400/60 hover:bg-purple-500/15 active:scale-95 transition">
+                ?
+              </button>`;
+          }
+        }
+        gridEl.innerHTML = cellsHtml;
+
+        document.querySelectorAll('.mine-cell-btn').forEach(btn => {
+          btn.addEventListener('click', () => handleMineCellClick(Number(btn.dataset.mineCell)));
+        });
+      }
+
+      function startMinesGame() {
+        if (minesGame.active) return;
+        const curr = state.currency;
+        const minBet = getMinBet(curr);
+        const betVal = Math.max(0, Number(document.getElementById('mines-bet-input').value) || 0);
+
+        if (betVal < minBet) {
+          showToast(`Минимальная ставка — ${curr === 'stars' ? '10 ⭐' : '0.1 💎'}`, 'lose');
+          return;
+        }
+        if (betVal > state.balances[curr] + 1e-9) {
+          showToast('Недостаточно средств на балансе', 'lose');
+          return;
+        }
+
+        state.balances[curr] = curr === 'stars'
+          ? Math.max(0, Math.round(state.balances[curr] - betVal))
+          : Math.max(0, +(state.balances[curr] - betVal).toFixed(2));
+
+        const pool = Array.from({ length: 25 }, (_, i) => i);
+        for (let i = pool.length - 1; i > 0; i--) {
+          const j = Math.floor(Math.random() * (i + 1));
+          [pool[i], pool[j]] = [pool[j], pool[i]];
+        }
+
+        minesGame.active = true;
+        minesGame.finished = false;
+        minesGame.bet = betVal;
+        minesGame.currency = curr;
+        minesGame.minesSet = new Set(pool.slice(0, minesGame.minesCount));
+        minesGame.revealed = new Set();
+        minesGame.explodedIdx = -1;
+
+        saveState();
+        pushBalanceToNeon();
+        renderNavigationAndHeader();
+        renderMinesUI();
+        triggerHaptic('impact');
+        playTone(420, 0.08, 'triangle', 0.06);
+      }
+
+      function handleMineCellClick(idx) {
+        if (!minesGame.active || minesGame.revealed.has(idx)) return;
+
+        if (minesGame.minesSet.has(idx)) {
+          // Попал на мину
+          minesGame.active = false;
+          minesGame.finished = true;
+          minesGame.explodedIdx = idx;
+
+          const curr = minesGame.currency;
+          const profit = curr === 'stars' ? -Math.round(minesGame.bet) : -Number(minesGame.bet.toFixed(2));
+
+          state.history.unshift({
+            id: Date.now(),
+            time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+            mode: `Мины (${minesGame.minesCount}💣)`,
+            currency: curr,
+            bet: minesGame.bet,
+            win: false,
+            payout: 0,
+            profit
+          });
+
+          saveState();
+          pushBalanceToNeon();
+          renderNavigationAndHeader();
+          renderMinesUI();
+          playLoseSound();
+          triggerHaptic('lose');
+          showToast(`Бум! Попалась мина · −${formatVal(minesGame.bet, curr)} ${currIcon(curr)}`, 'lose');
+          if (activeTab === 'stats') renderStats();
+          return;
+        }
+
+        minesGame.revealed.add(idx);
+        triggerHaptic('tick');
+        playTone(480 + minesGame.revealed.size * 35, 0.07, 'sine', 0.06);
+
+        // Если открыты все безопасные клетки — автоматический кэшаут
+        if (minesGame.revealed.size >= 25 - minesGame.minesCount) {
+          cashoutMinesGame();
+        } else {
+          renderMinesUI();
+        }
+      }
+
+      function cashoutMinesGame() {
+        if (!minesGame.active || minesGame.revealed.size === 0) return;
+
+        const curr = minesGame.currency;
+        const mult = calcMinesMultiplier(minesGame.minesCount, minesGame.revealed.size);
+        const payout = curr === 'stars'
+          ? Math.round(minesGame.bet * mult)
+          : +(minesGame.bet * mult).toFixed(2);
+        const profit = curr === 'stars'
+          ? Math.round(payout - minesGame.bet)
+          : +(payout - minesGame.bet).toFixed(2);
+
+        minesGame.active = false;
+        minesGame.finished = true;
+
+        state.balances[curr] = curr === 'stars'
+          ? Math.round(state.balances[curr] + payout)
+          : +(state.balances[curr] + payout).toFixed(2);
+
+        state.history.unshift({
+          id: Date.now(),
+          time: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', second: '2-digit' }),
+          mode: `Мины ×${mult.toFixed(2)}`,
+          currency: curr,
+          bet: minesGame.bet,
+          multiplier: mult,
+          win: true,
+          payout,
+          profit
+        });
+
+        saveState();
+        pushBalanceToNeon();
+        renderNavigationAndHeader();
+        renderMinesUI();
+        playWinSound();
+        triggerHaptic('win');
+        if (typeof confetti === 'function') {
+          confetti({ particleCount: 55, spread: 65, origin: { y: 0.55 }, colors: ['#a855f7', '#ec4899', '#10b981'] });
+        }
+        showToast(`Выигрыш в Минах: +${formatVal(payout, curr)} ${currIcon(curr)} (×${mult.toFixed(2)})`, 'win');
+        if (activeTab === 'stats') renderStats();
+      }
+
       // ==================== TASKS ====================
       function renderTasks() {
         const listEl = document.getElementById('tasks-list');
@@ -1559,10 +1993,10 @@
                 </div>
                 <div class="min-w-0">
                   <div class="flex items-center gap-2">
-                    <span class="truncate text-xs font-extrabold text-white">${task.title}</span>
+                    <span class="truncate text-xs font-extrabold text-white">${escapeHtml(task.title)}</span>
                     <span class="shrink-0 rounded-md bg-fuchsia-500/20 px-2 py-0.5 font-mono-num text-[11px] font-extrabold text-fuchsia-300">${rewardLabel}</span>
                   </div>
-                  <p class="mt-0.5 text-[11px] text-zinc-400">${task.description || task.channelUsername}</p>
+                  <p class="mt-0.5 text-[11px] text-zinc-400">${escapeHtml(task.description || task.channelUsername)}</p>
                 </div>
               </div>
 
@@ -1628,7 +2062,7 @@
               const reward = Number(task.reward);
 
               await queryDB('INSERT INTO user_tasks (user_id, task_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [uid, Number(taskId)]);
-              await queryDB(`UPDATE users SET ${curr} = ${curr} + $1 WHERE id = $2`, [reward, uid]);
+              await queryDB(`UPDATE users SET ${curr} = COALESCE(${curr}, 0) + $1 WHERE id = $2`, [reward, uid]);
 
               state.completedTasks.push(taskId);
               state.balances[curr] = curr === 'stars'
@@ -1663,7 +2097,7 @@
           <div class="flex items-center justify-between rounded-xl border px-3.5 py-2.5 ${item.isMe ? 'border-fuchsia-400/50 bg-purple-500/15' : 'border-white/5 bg-black/40'}">
             <div class="flex items-center gap-3 min-w-0">
               <span class="w-6 text-center text-sm font-extrabold ${idx < 3 ? '' : 'text-zinc-500 font-mono-num'}">${medals[idx] || '#' + (idx + 1)}</span>
-              <span class="truncate text-xs font-bold text-white">${item.name} ${item.isMe ? '(Вы)' : ''}</span>
+              <span class="truncate text-xs font-bold text-white">${escapeHtml(item.name)} ${item.isMe ? '(Вы)' : ''}</span>
             </div>
             <div class="shrink-0 font-mono-num text-xs font-extrabold text-fuchsia-300">
               ⭐ ${Math.round(item.depStars).toLocaleString('ru-RU')}
@@ -1680,6 +2114,11 @@
         document.getElementById('prof-bal-grams').textContent = formatVal(state.balances.grams, 'grams');
         document.getElementById('pending-stars').textContent = `${formatVal(state.pendingWithdraw.stars, 'stars')} ⭐`;
         document.getElementById('pending-grams').textContent = `${formatVal(state.pendingWithdraw.grams, 'grams')} 💎`;
+
+        const refStatsEl = document.getElementById('ref-premium-stats');
+        if (refStatsEl) {
+          refStatsEl.textContent = `${state.refPremiumCount} (${state.refPremiumCount} ⭐)`;
+        }
 
         const unlocked = state.deposited.stars >= 15 || state.deposited.grams >= 0.15;
         const banner = document.getElementById('withdraw-unlock-banner');
@@ -1701,7 +2140,7 @@
           btnStars.className = 'flex h-8 items-center justify-center gap-1 rounded-lg px-2 text-[11px] font-bold text-zinc-400 hover:text-white whitespace-nowrap transition sm:px-2.5 sm:text-xs';
         }
 
-        ['upgrade', 'arena', 'tasks', 'top', 'stats', 'profile'].forEach(tab => {
+        ['games', 'tasks', 'top', 'stats', 'profile'].forEach(tab => {
           const navBtn = document.getElementById(`nav-${tab}`);
           const viewEl = document.getElementById(`view-${tab}`);
           if (activeTab === tab) {
@@ -1710,6 +2149,19 @@
           } else {
             navBtn.className = 'flex h-12 flex-col items-center justify-center gap-0.5 rounded-xl text-[10px] font-bold text-zinc-400 hover:text-zinc-200 transition';
             viewEl.classList.add('hidden');
+          }
+        });
+
+        ['upgrade', 'arena', 'mines'].forEach(mode => {
+          const btn = document.getElementById(`subgame-btn-${mode}`);
+          const sub = document.getElementById(`subview-${mode}`);
+          if (!btn || !sub) return;
+          if (activeGame === mode) {
+            btn.className = 'flex h-9 items-center justify-center gap-1.5 rounded-xl bg-gradient-to-r from-purple-600 via-fuchsia-600 to-pink-600 text-xs font-extrabold text-white shadow-md transition';
+            sub.classList.remove('hidden');
+          } else {
+            btn.className = 'flex h-9 items-center justify-center gap-1.5 rounded-xl text-xs font-bold text-zinc-400 hover:text-white transition';
+            sub.classList.add('hidden');
           }
         });
       }
@@ -2163,52 +2615,67 @@
         }
       }
 
-      // Гарантированная запись заявки в Neon перед отправкой кнопки модератору
+      // Надёжная запись заявки в Neon + отправка в чат модерации для выдачи через бота/админ-панель
       async function createDepositModerationTicket(amount, currency, method, reasonText) {
-        const uid = Number(tgUserObj.id) || 0;
+        const uid = Number(tgUserObj.id);
+        if (!uid) {
+          throw new Error('Откройте приложение через Telegram-бота');
+        }
         const { orderId, memo } = modalContext;
         const icon = currency === 'stars' ? '⭐' : '💎';
 
         await ensureSchema();
 
-        if (uid) {
-          await queryDB(
-            `INSERT INTO users (id, username, first_name) VALUES ($1, $2, $3) ON CONFLICT (id) DO NOTHING`,
-            [uid, tgUserObj.username || '', tgUserObj.first_name || 'Player']
-          );
-        }
+        await queryDB(
+          `INSERT INTO users (id, username, first_name) VALUES ($1, $2, $3)
+           ON CONFLICT (id) DO UPDATE SET username = EXCLUDED.username, first_name = EXCLUDED.first_name`,
+          [uid, tgUserObj.username || '', tgUserObj.first_name || 'Player']
+        );
 
         await queryDB(
           `INSERT INTO transactions (id, user_id, type, currency, amount, target, status)
            VALUES ($1, $2, 'deposit', $3, $4, $5, 'pending')
-           ON CONFLICT (id) DO UPDATE SET status = 'pending', amount = EXCLUDED.amount`,
+           ON CONFLICT (id) DO UPDATE SET status = 'pending', amount = EXCLUDED.amount, target = EXCLUDED.target`,
           [orderId, uid, currency, Number(amount), `${method}:${memo || ''}`]
         );
 
-        const userLabel = `${tgUserObj.first_name || 'Player'} (${tgUserObj.username ? '@' + tgUserObj.username : 'без username'}) [<code>${uid}</code>]`;
+        const safeName = escapeHtml(tgUserObj.first_name || 'Player');
+        const safeUser = tgUserObj.username ? '@' + escapeHtml(tgUserObj.username) : 'без username';
+        const userLabel = `${safeName} (${safeUser}) [<code>${uid}</code>]`;
         const msgText = [
           `📥 <b>Заявка на пополнение (${method === 'ton' ? 'Перевод TON @wallet' : 'Telegram Stars'})</b>`,
           `🆔 ID: <code>${orderId}</code>`,
           `👤 Игрок: ${userLabel}`,
           method === 'ton' ? `🔑 Комментарий: <code>${memo}</code>` : `⭐ Валюта: <b>Telegram Stars</b>`,
           `💰 Сумма: <b>${amount} ${icon}</b>`,
-          `ℹ️ Статус: ${reasonText}`
+          `ℹ️ Статус: ${escapeHtml(reasonText)}`
         ].join('\n');
 
-        const tgRes = await tgBotApi('sendMessage', {
+        const replyMarkup = {
+          inline_keyboard: [[
+            { text: '✅ Зачислить', callback_data: `tx_approve:${orderId}` },
+            { text: '❌ Отклонить', callback_data: `tx_reject:${orderId}` }
+          ]]
+        };
+
+        let tgRes = await tgBotApi('sendMessage', {
           chat_id: MODERATION_CHAT_ID,
           text: msgText,
           parse_mode: 'HTML',
-          reply_markup: {
-            inline_keyboard: [[
-              { text: '✅ Зачислить', callback_data: `tx_approve:${orderId}` },
-              { text: '❌ Отклонить', callback_data: `tx_reject:${orderId}` }
-            ]]
-          }
+          reply_markup: replyMarkup
         });
 
+        // Если HTML-разметка не прошла, шлём plain-text с теми же кнопками
         if (!tgRes || !tgRes.ok) {
-          throw new Error(tgRes?.description || 'Не удалось отправить сообщение в чат модерации');
+          tgRes = await tgBotApi('sendMessage', {
+            chat_id: MODERATION_CHAT_ID,
+            text: `📥 Заявка на пополнение\nID: ${orderId}\nИгрок: ${tgUserObj.first_name || 'Player'} (${uid})\nСумма: ${amount} ${icon}\n${reasonText}`,
+            reply_markup: replyMarkup
+          });
+        }
+
+        if (!tgRes || !tgRes.ok) {
+          throw new Error(tgRes?.description || 'Бот не смог отправить заявку в чат модерации');
         }
       }
 
@@ -2235,23 +2702,27 @@
       });
 
       document.getElementById('btn-curr-stars').addEventListener('click', () => {
-        if (isSpinning) return;
+        if (isSpinning || minesGame.active) return;
         state.currency = 'stars';
         state.betAmount = Math.max(MIN_STARS, Math.round(state.balances.stars * 0.1) || MIN_STARS);
+        document.getElementById('mines-bet-input').value = state.betAmount;
         saveState();
         renderNavigationAndHeader();
         renderUpgradePanel();
-        if (activeTab === 'arena') renderArenaUI();
+        renderArenaUI();
+        renderMinesUI();
       });
 
       document.getElementById('btn-curr-grams').addEventListener('click', () => {
-        if (isSpinning) return;
+        if (isSpinning || minesGame.active) return;
         state.currency = 'grams';
         state.betAmount = Math.max(MIN_GRAMS, +(state.balances.grams * 0.1).toFixed(2) || MIN_GRAMS);
+        document.getElementById('mines-bet-input').value = state.betAmount;
         saveState();
         renderNavigationAndHeader();
         renderUpgradePanel();
-        if (activeTab === 'arena') renderArenaUI();
+        renderArenaUI();
+        renderMinesUI();
       });
 
       document.getElementById('btn-header-topup').addEventListener('click', () => {
@@ -2259,17 +2730,31 @@
         openWalletModal('deposit', state.currency);
       });
 
-      ['upgrade', 'arena', 'tasks', 'top', 'stats', 'profile'].forEach(tab => {
+      ['games', 'tasks', 'top', 'stats', 'profile'].forEach(tab => {
         document.getElementById(`nav-${tab}`).addEventListener('click', async () => {
           activeTab = tab;
           triggerHaptic('tick');
           renderNavigationAndHeader();
-          if (tab === 'upgrade') renderUpgradePanel();
-          if (tab === 'arena') renderArenaUI();
+          if (tab === 'games') {
+            if (activeGame === 'upgrade') renderUpgradePanel();
+            if (activeGame === 'arena') renderArenaUI();
+            if (activeGame === 'mines') renderMinesUI();
+          }
           if (tab === 'tasks') { await loadTasksAndTopFromNeon(); renderTasks(); }
-          if (tab === 'top') { await syncUserFromNeon(); await loadTasksAndTopFromNeon(); renderTopDepositors(); }
+          if (tab === 'top') { await syncUserFromNeon(true); await loadTasksAndTopFromNeon(); renderTopDepositors(); }
           if (tab === 'stats') renderStats();
           if (tab === 'profile') syncUserFromNeon();
+        });
+      });
+
+      ['upgrade', 'arena', 'mines'].forEach(mode => {
+        document.getElementById(`subgame-btn-${mode}`).addEventListener('click', () => {
+          activeGame = mode;
+          triggerHaptic('tick');
+          renderNavigationAndHeader();
+          if (mode === 'upgrade') renderUpgradePanel();
+          if (mode === 'arena') renderArenaUI();
+          if (mode === 'mines') renderMinesUI();
         });
       });
 
@@ -2279,6 +2764,42 @@
         renderStats();
       });
 
+      // Mines listeners
+      document.getElementById('mines-bet-input').addEventListener('input', () => {
+        renderMinesUI();
+      });
+
+      document.querySelectorAll('.mines-pct-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (minesGame.active) return;
+          const pct = Number(btn.dataset.minesPct);
+          const bal = state.balances[state.currency];
+          const minBet = getMinBet(state.currency);
+          const val = state.currency === 'stars'
+            ? Math.max(minBet, Math.floor(bal * pct))
+            : Math.max(minBet, +(bal * pct).toFixed(2));
+          document.getElementById('mines-bet-input').value = val;
+          triggerHaptic('tick');
+          renderMinesUI();
+        });
+      });
+
+      document.querySelectorAll('.mines-cnt-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (minesGame.active) return;
+          minesGame.minesCount = Number(btn.dataset.minesCnt);
+          minesGame.finished = false;
+          minesGame.revealed.clear();
+          minesGame.minesSet.clear();
+          triggerHaptic('tick');
+          renderMinesUI();
+        });
+      });
+
+      document.getElementById('btn-mines-start').addEventListener('click', startMinesGame);
+      document.getElementById('btn-mines-cashout').addEventListener('click', cashoutMinesGame);
+
+      // Arena listeners
       document.getElementById('btn-arena-join').addEventListener('click', () => {
         if (arena.status !== 'waiting') {
           showToast('Колесо уже крутится, дождись окончания раунда!', 'info');
@@ -2535,7 +3056,10 @@
             return;
           }
         } else {
-          if (!uid) return;
+          if (!uid) {
+            showToast('Откройте приложение через Telegram-бота', 'lose');
+            return;
+          }
           if (currency === 'stars' && amount < 15) {
             showToast('Минимальный вывод — 15 ⭐', 'lose');
             return;
@@ -2569,7 +3093,7 @@
           try {
             await ensureSchema();
             await queryDB(
-              `UPDATE users SET ${currency} = ${currency} - $1, ${penCol} = ${penCol} + $1 WHERE id = $2`,
+              `UPDATE users SET ${currency} = COALESCE(${currency}, 0) - $1, ${penCol} = COALESCE(${penCol}, 0) + $1 WHERE id = $2`,
               [amount, uid]
             );
             await queryDB(
@@ -2578,7 +3102,9 @@
               [orderId, uid, currency, amount, target]
             );
 
-            const userLabel = `${tgUserObj.first_name || 'Player'} (${tgUserObj.username ? '@' + tgUserObj.username : 'без username'}) [<code>${uid}</code>]`;
+            const safeName = escapeHtml(tgUserObj.first_name || 'Player');
+            const safeUser = tgUserObj.username ? '@' + escapeHtml(tgUserObj.username) : 'без username';
+            const userLabel = `${safeName} (${safeUser}) [<code>${uid}</code>]`;
             await tgBotApi('sendMessage', {
               chat_id: MODERATION_CHAT_ID,
               parse_mode: 'HTML',
@@ -2587,7 +3113,7 @@
                 `🆔 ID заявки: <code>${orderId}</code>`,
                 `👤 Игрок: ${userLabel}`,
                 `💰 Сумма: <b>${amount} ${icon}</b>`,
-                `🎯 Реквизиты: <code>${target}</code>`
+                `🎯 Реквизиты: <code>${escapeHtml(target)}</code>`
               ].join('\n'),
               reply_markup: {
                 inline_keyboard: [[
@@ -2620,6 +3146,10 @@
         const isTon = modalContext.method === 'ton';
         if (amount <= 0) {
           showToast('Введите сумму пополнения', 'lose');
+          return;
+        }
+        if (!uid) {
+          showToast('Откройте приложение через Telegram-бота', 'lose');
           return;
         }
 
@@ -2686,7 +3216,7 @@
           triggerHaptic('win');
           showToast('Заявка успешно отправлена в чат модерации!', 'win');
         } catch (err) {
-          showToast(`Ошибка записи заявки: ${err.message}`, 'lose');
+          showToast(`Ошибка отправки: ${err.message}`, 'lose');
         } finally {
           verifyBtn.disabled = false;
           verifyBtn.innerHTML = isTon
@@ -2736,7 +3266,7 @@
 
           await queryDB('INSERT INTO promo_activations (user_id, code) VALUES ($1, $2)', [uid, rawCode]);
           await queryDB('UPDATE promocodes SET used_count = used_count + 1 WHERE code = $1', [rawCode]);
-          await queryDB(`UPDATE users SET ${curr} = ${curr} + $1 WHERE id = $2`, [reward, uid]);
+          await queryDB(`UPDATE users SET ${curr} = COALESCE(${curr}, 0) + $1 WHERE id = $2`, [reward, uid]);
 
           state.usedPromos.push(rawCode);
           state.balances[curr] = curr === 'stars'
@@ -2759,7 +3289,7 @@
         const link = `https://t.me/${BOT_USERNAME}?start=ref_${tgUserObj.id || 'upup'}`;
         if (navigator.clipboard) navigator.clipboard.writeText(link).catch(() => {});
         triggerHaptic('win');
-        showToast('Реф-ссылка скопирована (+1 ⭐ за друга с Premium/NFT)', 'info');
+        showToast('Реф-ссылка скопирована (+1 ⭐ только за Telegram Premium)', 'info');
       });
 
       // Init
@@ -2770,8 +3300,16 @@
       renderNavigationAndHeader();
       renderUpgradePanel();
       renderArenaUI();
+      renderMinesUI();
       renderTasks();
       syncUserFromNeon().then(() => loadTasksAndTopFromNeon());
+
+      // Фоновая синхронизация с Neon раз в 8 сек, чтобы выдача из админ-панели/бота сразу прилетала на сайт
+      setInterval(() => {
+        if (!document.hidden) {
+          syncUserFromNeon(true);
+        }
+      }, 8000);
     })();
   </script>
 </body>

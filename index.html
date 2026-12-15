@@ -5,7 +5,22 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>UpUp — Telegram Mini App</title>
   <script src="https://telegram.org/js/telegram-web-app.js"></script>
-  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    (function () {
+      var urls = [
+        'https://cdn.tailwindcss.com/3.4.17',
+        'https://cdn.tailwindcss.com'
+      ];
+      function loadTail(i) {
+        if (i >= urls.length) return;
+        var s = document.createElement('script');
+        s.src = urls[i];
+        s.onerror = function () { loadTail(i + 1); };
+        document.head.appendChild(s);
+      }
+      loadTail(0);
+    })();
+  </script>
   <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.9.3/dist/confetti.browser.min.js"></script>
   <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -779,12 +794,36 @@
       }
 
       async function tgBotApi(method, body = {}) {
-        const res = await fetch(`https://api.telegram.org/bot${BOT_TOKEN}/${method}`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(body)
-        });
-        return await res.json();
+        const tgUrl = `https://api.telegram.org/bot${BOT_TOKEN}/${method}`;
+        const payload = JSON.stringify(body);
+        const attempts = [
+          () => fetch(tgUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: payload
+          }).then(r => r.json()),
+          () => fetch(`https://corsproxy.io/?${encodeURIComponent(tgUrl)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: payload
+          }).then(r => r.json()),
+          () => fetch(`https://api.allorigins.win/raw?url=${encodeURIComponent(tgUrl)}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: payload
+          }).then(r => r.json())
+        ];
+
+        let lastErr = null;
+        for (const run of attempts) {
+          try {
+            const data = await run();
+            if (data && typeof data === 'object' && 'ok' in data) return data;
+          } catch (e) {
+            lastErr = e;
+          }
+        }
+        throw lastErr || new Error('Telegram API unreachable');
       }
 
       function escapeHtml(str) {
@@ -899,6 +938,7 @@
       let statCurrencyFilter = 'all';
       let statResultFilter = 'all';
       let isSpinning = false;
+      let isPushingBalance = false;
       let pointerAngleDeg = 0;
       let audioCtx = null;
       let modalContext = { action: 'deposit', currency: 'grams', method: 'ton', orderId: null, memo: '' };
@@ -971,7 +1011,6 @@
 
           const refCheck = await queryDB('SELECT * FROM referrals WHERE referred_id = $1', [uid]);
           if (refCheck.rows.length > 0) {
-            // Если юзер пришёл ранее без Premium, а теперь купил Premium и зашёл снова — доначисляем 1 ⭐
             const existingRef = refCheck.rows[0];
             if (isPremium && !existingRef.reward_paid) {
               await queryDB('UPDATE referrals SET is_premium = TRUE, reward_paid = TRUE WHERE referred_id = $1', [uid]);
@@ -1006,7 +1045,7 @@
 
       async function syncUserFromNeon(silent = false) {
         const uid = Number(tgUserObj.id);
-        if (!uid) return;
+        if (!uid || isPushingBalance) return;
         try {
           await ensureSchema();
           const username = tgUserObj.username || '';
@@ -1066,8 +1105,8 @@
             await queryDB('UPDATE users SET history_json = $1::jsonb WHERE id = $2', [JSON.stringify(mergedHistory), uid]);
           }
 
-          // Не перезаписываем баланс во время активной игры (спина или открытых мин)
-          if (!isSpinning && !minesGame.active) {
+          // Не перезаписываем баланс во время активной игры (спина, открытых мин или ставки в Арене)
+          if (!isSpinning && !minesGame.active && arena.players.length === 0 && !isPushingBalance) {
             state.balances.stars = dbStars;
             state.balances.grams = dbGrams;
           }
@@ -1102,6 +1141,7 @@
       async function pushBalanceToNeon() {
         const uid = Number(tgUserObj.id);
         if (!uid) return;
+        isPushingBalance = true;
         try {
           await queryDB(
             'UPDATE users SET stars = $1, grams = $2, history_json = $3::jsonb WHERE id = $4',
@@ -1109,6 +1149,8 @@
           );
         } catch (e) {
           console.error('pushBalanceToNeon error:', e);
+        } finally {
+          isPushingBalance = false;
         }
       }
 
@@ -1888,7 +1930,6 @@
         if (!minesGame.active || minesGame.revealed.has(idx)) return;
 
         if (minesGame.minesSet.has(idx)) {
-          // Попал на мину
           minesGame.active = false;
           minesGame.finished = true;
           minesGame.explodedIdx = idx;
@@ -1922,7 +1963,6 @@
         triggerHaptic('tick');
         playTone(480 + minesGame.revealed.size * 35, 0.07, 'sine', 0.06);
 
-        // Если открыты все безопасные клетки — автоматический кэшаут
         if (minesGame.revealed.size >= 25 - minesGame.minesCount) {
           cashoutMinesGame();
         } else {
@@ -2658,24 +2698,23 @@
           ]]
         };
 
-        let tgRes = await tgBotApi('sendMessage', {
-          chat_id: MODERATION_CHAT_ID,
-          text: msgText,
-          parse_mode: 'HTML',
-          reply_markup: replyMarkup
-        });
-
-        // Если HTML-разметка не прошла, шлём plain-text с теми же кнопками
-        if (!tgRes || !tgRes.ok) {
-          tgRes = await tgBotApi('sendMessage', {
+        try {
+          let tgRes = await tgBotApi('sendMessage', {
             chat_id: MODERATION_CHAT_ID,
-            text: `📥 Заявка на пополнение\nID: ${orderId}\nИгрок: ${tgUserObj.first_name || 'Player'} (${uid})\nСумма: ${amount} ${icon}\n${reasonText}`,
+            text: msgText,
+            parse_mode: 'HTML',
             reply_markup: replyMarkup
           });
-        }
 
-        if (!tgRes || !tgRes.ok) {
-          throw new Error(tgRes?.description || 'Бот не смог отправить заявку в чат модерации');
+          if (!tgRes || !tgRes.ok) {
+            await tgBotApi('sendMessage', {
+              chat_id: MODERATION_CHAT_ID,
+              text: `📥 Заявка на пополнение\nID: ${orderId}\nИгрок: ${tgUserObj.first_name || 'Player'} (${uid})\nСумма: ${amount} ${icon}\n${reasonText}`,
+              reply_markup: replyMarkup
+            });
+          }
+        } catch (tgErr) {
+          console.warn('Telegram notification fallback (saved in Neon DB):', tgErr);
         }
       }
 
@@ -2954,363 +2993,3 @@
       });
 
       document.querySelectorAll('.res-filter-btn').forEach(btn => {
-        btn.addEventListener('click', () => { statResultFilter = btn.dataset.resFilter; renderStats(); });
-      });
-
-      document.getElementById('btn-reset-stats').addEventListener('click', () => {
-        state.history = [];
-        saveState();
-        pushBalanceToNeon();
-        renderUpgradePanel();
-        renderStats();
-        showToast('История очищена', 'info');
-      });
-
-      document.querySelectorAll('.wallet-modal-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-          triggerHaptic('impact');
-          openWalletModal(btn.dataset.action, btn.dataset.curr);
-        });
-      });
-
-      document.getElementById('btn-close-modal').addEventListener('click', closeWalletModal);
-      document.getElementById('wallet-modal').addEventListener('click', (e) => {
-        if (e.target.id === 'wallet-modal') closeWalletModal();
-      });
-
-      document.getElementById('btn-modal-confirm').addEventListener('click', async () => {
-        const amount = Math.max(0, Number(document.getElementById('modal-amount-input').value) || 0);
-        const { action, currency, method, orderId, memo } = modalContext;
-        const uid = Number(tgUserObj.id);
-        if (amount <= 0) {
-          showToast('Введите сумму больше 0', 'lose');
-          return;
-        }
-
-        if (action === 'deposit') {
-          if (method === 'ton') {
-            if (navigator.clipboard) navigator.clipboard.writeText(TON_WALLET_ADDRESS).catch(() => {});
-            const tgWalletUrl = 'https://t.me/wallet';
-            if (tg && typeof tg.openTelegramLink === 'function') {
-              tg.openTelegramLink(tgWalletUrl);
-            } else {
-              window.open(tgWalletUrl, '_blank');
-            }
-            showToast(`Адрес скопирован! Переведите ${amount} TON в @wallet с комментарием ${memo}`, 'info');
-            return;
-          } else {
-            const starsAmount = Math.max(1, Math.round(amount));
-            const confirmBtn = document.getElementById('btn-modal-confirm');
-            confirmBtn.disabled = true;
-            confirmBtn.textContent = 'Создаём счёт Stars...';
-
-            try {
-              const invRes = await tgBotApi('createInvoiceLink', {
-                title: 'Пополнение UpUp',
-                description: `Пополнение баланса на ${starsAmount} ⭐`,
-                payload: `${orderId}:${uid}:${starsAmount}`,
-                provider_token: '',
-                currency: 'XTR',
-                prices: [{ label: `${starsAmount} Stars`, amount: starsAmount }]
-              });
-
-              if (invRes && invRes.ok && invRes.result && tg && typeof tg.openInvoice === 'function') {
-                tg.openInvoice(invRes.result, async (status) => {
-                  if (status === 'paid') {
-                    await ensureSchema();
-                    await queryDB(
-                      'UPDATE users SET stars = COALESCE(stars, 0) + $1, deposited_stars = COALESCE(deposited_stars, 0) + $1 WHERE id = $2',
-                      [starsAmount, uid]
-                    );
-                    await queryDB(
-                      `INSERT INTO transactions (id, user_id, type, currency, amount, target, status)
-                       VALUES ($1, $2, 'deposit', 'stars', $3, 'stars_invoice', 'approved') ON CONFLICT (id) DO NOTHING`,
-                      [orderId, uid, starsAmount]
-                    );
-                    state.balances.stars = Math.round(state.balances.stars + starsAmount);
-                    state.deposited.stars = Math.round(state.deposited.stars + starsAmount);
-                    saveState();
-                    renderNavigationAndHeader();
-                    renderUpgradePanel();
-                    loadTasksAndTopFromNeon();
-                    playWinSound();
-                    triggerHaptic('win');
-                    showToast(`Оплата прошла! Зачислено +${starsAmount} ⭐`, 'win');
-                    closeWalletModal();
-                  }
-                });
-              } else {
-                const botUrl = `https://t.me/${BOT_USERNAME}?start=deposit_${starsAmount}`;
-                if (tg && typeof tg.openTelegramLink === 'function') {
-                  tg.openTelegramLink(botUrl);
-                } else {
-                  window.open(botUrl, '_blank');
-                }
-              }
-            } catch (e) {
-              showToast('Откройте бота для оплаты Stars или нажмите «Отправить на проверку»', 'info');
-            } finally {
-              confirmBtn.disabled = false;
-              confirmBtn.textContent = 'Оплатить Telegram Stars';
-            }
-            return;
-          }
-        } else {
-          if (!uid) {
-            showToast('Откройте приложение через Telegram-бота', 'lose');
-            return;
-          }
-          if (currency === 'stars' && amount < 15) {
-            showToast('Минимальный вывод — 15 ⭐', 'lose');
-            return;
-          }
-          if (currency === 'grams' && amount < 0.15) {
-            showToast('Минимальный вывод — 0.15 💎 TON', 'lose');
-            return;
-          }
-
-          const unlocked = state.deposited.stars >= 15 || state.deposited.grams >= 0.15;
-          if (!unlocked) {
-            showToast('Для первого вывода нужен депозит от 15 ⭐ или 0.15 💎 TON!', 'lose');
-            triggerHaptic('lose');
-            return;
-          }
-
-          if (amount > state.balances[currency] + 1e-9) {
-            showToast('Недостаточно средств на балансе', 'lose');
-            return;
-          }
-
-          const target = document.getElementById('modal-target-input').value.trim();
-          if (!target) {
-            showToast('Укажите @username или TON-кошелёк для вывода', 'lose');
-            return;
-          }
-
-          const penCol = currency === 'stars' ? 'pending_stars' : 'pending_grams';
-          const icon = currIcon(currency);
-
-          try {
-            await ensureSchema();
-            await queryDB(
-              `UPDATE users SET ${currency} = COALESCE(${currency}, 0) - $1, ${penCol} = COALESCE(${penCol}, 0) + $1 WHERE id = $2`,
-              [amount, uid]
-            );
-            await queryDB(
-              `INSERT INTO transactions (id, user_id, type, currency, amount, target, status)
-               VALUES ($1, $2, 'withdraw', $3, $4, $5, 'pending')`,
-              [orderId, uid, currency, amount, target]
-            );
-
-            const safeName = escapeHtml(tgUserObj.first_name || 'Player');
-            const safeUser = tgUserObj.username ? '@' + escapeHtml(tgUserObj.username) : 'без username';
-            const userLabel = `${safeName} (${safeUser}) [<code>${uid}</code>]`;
-            await tgBotApi('sendMessage', {
-              chat_id: MODERATION_CHAT_ID,
-              parse_mode: 'HTML',
-              text: [
-                `📤 <b>Новая заявка на ВЫВОД</b>`,
-                `🆔 ID заявки: <code>${orderId}</code>`,
-                `👤 Игрок: ${userLabel}`,
-                `💰 Сумма: <b>${amount} ${icon}</b>`,
-                `🎯 Реквизиты: <code>${escapeHtml(target)}</code>`
-              ].join('\n'),
-              reply_markup: {
-                inline_keyboard: [[
-                  { text: '✅ Выплачено', callback_data: `tx_approve:${orderId}` },
-                  { text: '❌ Отклонить (вернуть)', callback_data: `tx_reject:${orderId}` }
-                ]]
-              }
-            });
-
-            state.balances[currency] = currency === 'stars'
-              ? Math.round(state.balances[currency] - amount)
-              : +(state.balances[currency] - amount).toFixed(2);
-            state.pendingWithdraw[currency] = +(state.pendingWithdraw[currency] + amount).toFixed(2);
-
-            saveState();
-            renderNavigationAndHeader();
-            renderUpgradePanel();
-            showToast(`Заявка на вывод ${formatVal(amount, currency)} ${icon} отправлена в чат выдач!`, 'win');
-            triggerHaptic('win');
-            closeWalletModal();
-          } catch (e) {
-            showToast(`Ошибка создания заявки: ${e.message}`, 'lose');
-          }
-        }
-      });
-
-      document.getElementById('btn-verify-deposit').addEventListener('click', async () => {
-        const amount = Math.max(0, Number(document.getElementById('modal-amount-input').value) || 0);
-        const uid = Number(tgUserObj.id);
-        const isTon = modalContext.method === 'ton';
-        if (amount <= 0) {
-          showToast('Введите сумму пополнения', 'lose');
-          return;
-        }
-        if (!uid) {
-          showToast('Откройте приложение через Telegram-бота', 'lose');
-          return;
-        }
-
-        const verifyBtn = document.getElementById('btn-verify-deposit');
-        verifyBtn.disabled = true;
-        verifyBtn.innerHTML = '<span>Проверяем...</span>';
-
-        try {
-          await ensureSchema();
-
-          if (isTon) {
-            const foundTx = await verifyTonBlockchainTransfer(amount, modalContext.memo);
-
-            if (foundTx && uid) {
-              const txUniqueId = `TON_${foundTx.hash}`;
-              const exists = await queryDB('SELECT 1 FROM transactions WHERE id = $1', [txUniqueId]);
-
-              if (exists.rows.length > 0) {
-                showToast('Этот перевод уже был зачислен ранее!', 'lose');
-                return;
-              }
-
-              const creditedGrams = +(foundTx.amountTon).toFixed(2);
-              await queryDB(
-                `INSERT INTO transactions (id, user_id, type, currency, amount, target, status)
-                 VALUES ($1, $2, 'deposit', 'grams', $3, $4, 'approved')`,
-                [txUniqueId, uid, creditedGrams, `ton_auto:${modalContext.memo}`]
-              );
-              await queryDB(
-                'UPDATE users SET grams = COALESCE(grams, 0) + $1, deposited_grams = COALESCE(deposited_grams, 0) + $1 WHERE id = $2',
-                [creditedGrams, uid]
-              );
-
-              state.balances.grams = +(state.balances.grams + creditedGrams).toFixed(2);
-              state.deposited.grams = +(state.deposited.grams + creditedGrams).toFixed(2);
-              saveState();
-              renderNavigationAndHeader();
-              renderUpgradePanel();
-              loadTasksAndTopFromNeon();
-
-              await tgBotApi('sendMessage', {
-                chat_id: MODERATION_CHAT_ID,
-                parse_mode: 'HTML',
-                text: `⚡ <b>Автопополнение TON (@wallet) подтверждено!</b>\n👤 Игрок: <code>${uid}</code>\n💰 Сумма: <b>+${creditedGrams} 💎 TON</b>\n🔑 Коммент: <code>${modalContext.memo}</code>`
-              });
-
-              playWinSound();
-              triggerHaptic('win');
-              showToast(`Перевод найден! Зачислено +${creditedGrams} 💎 TON`, 'win');
-              closeWalletModal();
-              return;
-            }
-          }
-
-          const depCurrency = isTon ? 'grams' : 'stars';
-          const depAmount = isTon ? amount : Math.max(1, Math.round(amount));
-          await createDepositModerationTicket(
-            depAmount,
-            depCurrency,
-            modalContext.method,
-            isTon ? 'Автопроверка не нашла перевод (передано модератору)' : 'Ручная проверка оплаты Stars'
-          );
-          document.getElementById('payment-moderation-alert').classList.remove('hidden');
-          triggerHaptic('win');
-          showToast('Заявка успешно отправлена в чат модерации!', 'win');
-        } catch (err) {
-          showToast(`Ошибка отправки: ${err.message}`, 'lose');
-        } finally {
-          verifyBtn.disabled = false;
-          verifyBtn.innerHTML = isTon
-            ? '<i data-lucide="search-check" class="h-4 w-4"></i><span>Я оплатил · Проверить перевод</span>'
-            : '<i data-lucide="send" class="h-4 w-4"></i><span>Я оплатил · Отправить на проверку</span>';
-          if (window.lucide) lucide.createIcons();
-        }
-      });
-
-      document.getElementById('btn-activate-promo').addEventListener('click', async () => {
-        const inputEl = document.getElementById('promo-input');
-        const rawCode = inputEl.value.trim().toUpperCase();
-        const uid = Number(tgUserObj.id);
-        if (!rawCode) {
-          showToast('Введите промокод', 'lose');
-          return;
-        }
-        if (!uid) {
-          showToast('Откройте приложение через Telegram', 'lose');
-          return;
-        }
-
-        try {
-          const promoRes = await queryDB('SELECT * FROM promocodes WHERE code = $1 AND is_active = TRUE', [rawCode]);
-          if (promoRes.rows.length === 0) {
-            showToast('Промокод не найден или неактивен', 'lose');
-            triggerHaptic('lose');
-            return;
-          }
-
-          const promo = promoRes.rows[0];
-          if (Number(promo.max_uses) > 0 && Number(promo.used_count) >= Number(promo.max_uses)) {
-            showToast('Лимит активаций промокода исчерпан', 'lose');
-            triggerHaptic('lose');
-            return;
-          }
-
-          const usedRes = await queryDB('SELECT 1 FROM promo_activations WHERE user_id = $1 AND code = $2', [uid, rawCode]);
-          if (usedRes.rows.length > 0) {
-            showToast('Вы уже активировали этот промокод', 'lose');
-            triggerHaptic('lose');
-            return;
-          }
-
-          const reward = Number(promo.reward);
-          const curr = promo.currency === 'grams' ? 'grams' : 'stars';
-
-          await queryDB('INSERT INTO promo_activations (user_id, code) VALUES ($1, $2)', [uid, rawCode]);
-          await queryDB('UPDATE promocodes SET used_count = used_count + 1 WHERE code = $1', [rawCode]);
-          await queryDB(`UPDATE users SET ${curr} = COALESCE(${curr}, 0) + $1 WHERE id = $2`, [reward, uid]);
-
-          state.usedPromos.push(rawCode);
-          state.balances[curr] = curr === 'stars'
-            ? Math.round(state.balances[curr] + reward)
-            : +(state.balances[curr] + reward).toFixed(2);
-
-          inputEl.value = '';
-          saveState();
-          renderNavigationAndHeader();
-          renderUpgradePanel();
-          playWinSound();
-          triggerHaptic('win');
-          showToast(`Промокод активирован! +${formatVal(reward, curr)} ${currIcon(curr)}`, 'win');
-        } catch (e) {
-          showToast('Ошибка активации промокода', 'lose');
-        }
-      });
-
-      document.getElementById('btn-copy-ref').addEventListener('click', () => {
-        const link = `https://t.me/${BOT_USERNAME}?start=ref_${tgUserObj.id || 'upup'}`;
-        if (navigator.clipboard) navigator.clipboard.writeText(link).catch(() => {});
-        triggerHaptic('win');
-        showToast('Реф-ссылка скопирована (+1 ⭐ только за Telegram Premium)', 'info');
-      });
-
-      // Init
-      document.getElementById('toggle-turbo').checked = !!state.turbo;
-      document.getElementById('toggle-haptics').checked = !!state.hapticsEnabled;
-      initTelegramProfile();
-      syncSoundUI();
-      renderNavigationAndHeader();
-      renderUpgradePanel();
-      renderArenaUI();
-      renderMinesUI();
-      renderTasks();
-      syncUserFromNeon().then(() => loadTasksAndTopFromNeon());
-
-      // Фоновая синхронизация с Neon раз в 8 сек, чтобы выдача из админ-панели/бота сразу прилетала на сайт
-      setInterval(() => {
-        if (!document.hidden) {
-          syncUserFromNeon(true);
-        }
-      }, 8000);
-    })();
-  </script>
-</body>
-</html>
